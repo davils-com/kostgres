@@ -35,6 +35,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import java.io.InputStream
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.sql.SQLException
@@ -134,12 +135,19 @@ class MigratorTest : FunSpec({
     context("names and scripts") {
         test("of the class path follow the pattern of Flyway and scripts stay below their limit") {
             val loader = MigratorTest::class.java.classLoader
-            listOf("db/1__init.sql", "db/V1__init.txt", "db/V1-init.sql").forEach { name ->
+            val traversing = listOf("../db/V1__init.sql", "/db/V1__init.sql", "db\\V1__init.sql", "db//V1__init.sql")
+            (traversing + listOf("db/1__init.sql", "db/V1__init.txt", "db/V1-init.sql")).forEach { name ->
                 shouldThrow<IllegalArgumentException> { classpath(loader, listOf(name)).migrations() }
             }
             shouldThrow<IllegalArgumentException> {
                 Migration(version = "1", description = "huge", script = "x".repeat(LONGEST_SCRIPT + 1))
             }
+            val endless = object : ClassLoader(null) {
+                override fun getResourceAsStream(name: String): InputStream = object : InputStream() {
+                    override fun read(): Int = 'x'.code
+                }
+            }
+            shouldThrow<IllegalArgumentException> { classpath(endless, listOf("db/V1__huge.sql")).migrations() }
         }
     }
 
