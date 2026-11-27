@@ -16,6 +16,7 @@
 
 package com.davils.kostgres.core.statement
 
+import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kostgres.core.internal.statement.Bound
 
 /**
@@ -45,6 +46,15 @@ public class Batch internal constructor(
      * @since 1.0.0
      */
     public val size: Int get() = rows.size
+
+    /**
+     * The values of the parameters of every row, each in the order they appear in the statement, for the test
+     * support of Kostgres. They may be secrets, so nothing else reads or prints them.
+     *
+     * @since 1.0.0
+     */
+    @DavilsInternal
+    public val values: List<List<Any?>> get() = rows.map { row -> row.map { bound -> bound.value } }
 
     override fun toString(): String = "Batch(kind=$kind, size=$size)"
 }

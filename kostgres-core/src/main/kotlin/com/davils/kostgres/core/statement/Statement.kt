@@ -16,6 +16,7 @@
 
 package com.davils.kostgres.core.statement
 
+import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kostgres.core.internal.statement.Bound
 
 /**
@@ -46,6 +47,15 @@ public class Statement internal constructor(
      * @since 1.0.0
      */
     public val parameterCount: Int get() = bindings.size
+
+    /**
+     * The values of the parameters in the order they appear in the statement, for the test support of Kostgres,
+     * which records what a statement would have sent. They may be secrets, so nothing else reads or prints them.
+     *
+     * @since 1.0.0
+     */
+    @DavilsInternal
+    public val values: List<Any?> get() = bindings.map { bound -> bound.value }
 
     override fun toString(): String = "Statement(kind=$kind, parameters=$parameterCount)"
 }

@@ -14,8 +14,11 @@
  * limitations under the License.
  */
 
+@file:OptIn(DavilsInternal::class)
+
 package com.davils.kostgres.core.statement
 
+import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kostgres.core.name.Identifier
 import com.davils.kostgres.core.name.QualifiedName
 import io.kotest.assertions.throwables.shouldThrow
@@ -111,6 +114,7 @@ class StatementTest : FunSpec({
             }
 
             written.size shouldBe 2
+            written.values shouldBe listOf(listOf(1L), listOf(2L))
         }
     }
 })
