@@ -88,7 +88,7 @@ internal object DatabaseWiring {
         address = DriverAddress(addresses, configuration.endpoint.database),
         properties = DriverProperties.of(configuration),
         handshake = handshake,
-        tls = configuration.tls.context?.takeIf { configuration.tls.isEnabled },
+        tls = configuration.tls.context,
         hasClientIdentity = configuration.tls.hasClientIdentity,
         status = HostStatus(configuration.endpoint.hostRecheck, configuration.telemetry.timeSource),
     )

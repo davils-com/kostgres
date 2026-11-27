@@ -24,5 +24,5 @@ internal data class DatabaseSeams(
     val primary: PoolApi,
     val replicas: List<PoolApi>,
     val handshake: Handshake,
-    val connector: ConnectorApi?,
+    val connector: ConnectorApi,
 )

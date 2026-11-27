@@ -157,7 +157,7 @@ public class Database internal constructor(
         replicas = replicas,
         router = router,
         breaker = guard.breaker,
-        tls = configuration.tls.context?.takeIf { configuration.tls.isEnabled },
+        tls = configuration.tls.context,
         clock = configuration.telemetry.clock,
     )
     private val locks = SessionLocks(
@@ -186,7 +186,7 @@ public class Database internal constructor(
      */
     @DavilsInternal
     public val sessions: Sessions = Sessions(
-        connector = checkNotNull(seams.connector),
+        connector = seams.connector,
         credentials = credentials,
         classifier = classifier,
         dispatcher = dispatcher,

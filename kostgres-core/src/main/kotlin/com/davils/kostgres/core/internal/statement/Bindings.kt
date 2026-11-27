@@ -30,14 +30,16 @@ internal object Bindings {
         identifiers: Map<String, String> = emptyMap(),
     ): List<Bound<*>> {
         val twice = identifiers.keys.firstOrNull { name -> name in values }
-        require(twice == null) { "The parameter :${twice.orEmpty()} of a statement is bound as a value and as a name" }
+        twice?.let { name -> refuse("The parameter :$name of a statement is bound as a value and as a name") }
         val names = parsed.names.filter { name -> name !in identifiers }
         val missing = names.firstOrNull { name -> name !in values }
-        require(missing == null) { "The parameter :${missing.orEmpty()} of a statement has no value" }
+        missing?.let { name -> refuse("The parameter :$name of a statement has no value") }
         val unused = (values.keys + identifiers.keys).firstOrNull { name -> name !in parsed.names }
-        require(unused == null) { "The value :${unused.orEmpty()} is not a parameter of its statement" }
+        unused?.let { name -> refuse("The value :$name is not a parameter of its statement") }
         return names.map { name -> values.getValue(name) }
     }
+
+    private fun refuse(message: String): Nothing = throw IllegalArgumentException(message)
 
     fun kindOf(sql: String): String {
         val word = sql

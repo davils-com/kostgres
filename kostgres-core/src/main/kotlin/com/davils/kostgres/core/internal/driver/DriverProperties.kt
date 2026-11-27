@@ -21,6 +21,7 @@ import com.davils.kostgres.core.Profile
 import com.davils.kostgres.core.connection.ConnectionConfiguration
 import com.davils.kostgres.core.internal.tls.SealedSocketFactory
 import com.davils.kostgres.core.tls.TlsConfiguration
+import com.davils.krypt.tls.TlsContext
 import kotlin.time.Duration
 
 internal object DriverProperties {
@@ -120,20 +121,17 @@ internal object DriverProperties {
     }
 
     private fun transport(tls: TlsConfiguration): Map<String, String> {
-        if (!tls.isEnabled || tls.context == null) return mapOf(SSL_MODE to DISABLED)
+        val context = tls.context ?: return mapOf(SSL_MODE to DISABLED)
         return mapOf(
-            SSL_MODE to modeOf(tls),
+            SSL_MODE to modeOf(context),
             SSL_FACTORY to SealedSocketFactory::class.java.name,
             SSL_NEGOTIATION to tls.negotiation.driverValue,
             CHANNEL_BINDING to tls.channelBinding.driverValue,
         )
     }
 
-    private fun modeOf(tls: TlsConfiguration): String {
-        val configuration = tls.context?.configuration
-        if (configuration?.isHostnameVerified == true) return VERIFY_FULL
-        return REQUIRE
-    }
+    private fun modeOf(context: TlsContext): String =
+        VERIFY_FULL.takeIf { context.configuration.isHostnameVerified } ?: REQUIRE
 
     private fun secondsOf(duration: Duration): String = duration.inWholeSeconds.toString()
 }
