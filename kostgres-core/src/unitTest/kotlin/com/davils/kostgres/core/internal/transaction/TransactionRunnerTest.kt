@@ -27,6 +27,8 @@ import com.davils.kostgres.core.failure.TimeoutKind
 import com.davils.kostgres.core.fixture.FakeAnswer
 import com.davils.kostgres.core.fixture.ScriptedPool
 import com.davils.kostgres.core.fixture.ScriptedSession
+import com.davils.kostgres.core.fixture.failed
+import com.davils.kostgres.core.fixture.failedAs
 import com.davils.kostgres.core.fixture.fakeConnection
 import com.davils.kostgres.core.fixture.scripted
 import com.davils.kostgres.core.fixture.sqlFailure
@@ -69,9 +71,6 @@ private suspend fun Database.tracked(): Position? {
     val committed = committed(options = { isPositionTracked = true }) { 1 }
     return committed.value().position
 }
-
-private fun Outcome<*, DatabaseFailure>.failed(): DatabaseFailure =
-    shouldBeInstanceOf<Outcome.Failure<DatabaseFailure>>().failure
 
 class TransactionRunnerTest : FunSpec({
     context("a transaction that cannot start") {
@@ -124,9 +123,7 @@ class TransactionRunnerTest : FunSpec({
             scripted(this, primary = poolOf(session)) { database ->
                 val failed = database.transaction(options = { isRetried = false }) { execute(SELECT).bind() }
                 failed
-                    .shouldBeInstanceOf<Outcome.Failure<DatabaseFailure>>()
-                    .failure
-                    .shouldBeInstanceOf<DatabaseFailure.Server>()
+                    .failedAs<DatabaseFailure.Server>()
                     .condition shouldBe Condition.UniqueViolation
                 shouldThrow<IllegalStateException> { database.transaction { error("thrown") } }
                 session.calls.count { call -> call == ROLLBACK } shouldBe 2

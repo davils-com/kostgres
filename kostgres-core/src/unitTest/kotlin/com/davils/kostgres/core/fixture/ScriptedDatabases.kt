@@ -18,14 +18,18 @@ package com.davils.kostgres.core.fixture
 
 import com.davils.kostgres.core.Database
 import com.davils.kostgres.core.DatabaseBuilder
+import com.davils.kostgres.core.DatabaseConfiguration
 import com.davils.kostgres.core.internal.connector.ConnectorApi
 import com.davils.kostgres.core.internal.connector.Handshake
 import com.davils.kostgres.core.internal.wiring.DatabaseSeams
 import com.davils.kostgres.core.replica.ReplicaBuilder
+import com.davils.krypt.core.SecretText
+import com.davils.krypt.tls.TlsContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 
+@Suppress("LongParameterList")
 internal suspend fun scripted(
     scope: CoroutineScope,
     primary: ScriptedPool = ScriptedPool(),
@@ -33,10 +37,11 @@ internal suspend fun scripted(
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
     replicaOptions: ReplicaBuilder.() -> Unit = {},
     connector: ConnectorApi = RefusingConnector,
+    context: TlsContext? = null,
     configure: DatabaseBuilder.() -> Unit = {},
     block: suspend (Database) -> Unit,
 ) {
-    val configuration = plaintext {
+    val configuration = transported(context) {
         if (replicas.isNotEmpty()) {
             replicas {
                 replicas.indices.forEach { index -> replica("replica-$index.internal") }
@@ -62,4 +67,15 @@ internal suspend fun scripted(
     } finally {
         database.close()
     }
+}
+
+private fun transported(context: TlsContext?, configure: DatabaseBuilder.() -> Unit): DatabaseConfiguration {
+    if (context == null) return plaintext(configure)
+    val builder = DatabaseBuilder()
+    builder.applicationName = "unit"
+    builder.endpoint { database = DATABASE }
+    builder.tls { this.context = context }
+    builder.credentials(USER, SecretText.of(PASSWORD))
+    builder.configure()
+    return builder.build()
 }

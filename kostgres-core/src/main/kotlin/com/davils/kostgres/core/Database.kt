@@ -61,6 +61,7 @@ import com.davils.kostgres.core.transaction.Transaction
 import com.davils.kostgres.core.transaction.TransactionOptions
 import com.davils.kostgres.core.transaction.TransactionOptionsBuilder
 import com.davils.krypt.keystore.Identity
+import com.davils.krypt.tls.TlsContext
 import com.davils.krypt.x509.path.TrustAnchor
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -256,9 +257,7 @@ public class Database internal constructor(
         identities: List<Identity>? = null,
         anchors: List<TrustAnchor>? = null,
     ): Outcome<Unit, DatabaseFailure> {
-        val refusal = rotationRefusal()
-        if (refusal != null) return Outcome.Failure(refusal)
-        val context = checkNotNull(configuration.tls.context)
+        val context = rotatable() ?: return Outcome.Failure(rotationRefusal())
         context.rotate(identities = identities, anchors = anchors)
         primary.pool.retire()
         replicas.forEach { replica -> replica.pool.retire() }
@@ -380,10 +379,12 @@ public class Database internal constructor(
 
     override suspend fun check(): Health = health.judged(isClosed = mutableState.value == DatabaseState.Closed)
 
-    private fun rotationRefusal(): DatabaseFailure? {
-        if (mutableState.value == DatabaseState.Closed) return DatabaseFailure.Closed
-        val isTls = configuration.tls.isEnabled && configuration.tls.context != null
-        return DatabaseFailure.Unsupported(UnsupportedReason.TlsDisabled).takeUnless { isTls }
+    private fun rotatable(): TlsContext? =
+        configuration.tls.context?.takeIf { mutableState.value != DatabaseState.Closed }
+
+    private fun rotationRefusal(): DatabaseFailure {
+        val isClosed = mutableState.value == DatabaseState.Closed
+        return DatabaseFailure.Closed.takeIf { isClosed } ?: DatabaseFailure.Unsupported(UnsupportedReason.TlsDisabled)
     }
 
     override fun toString(): String = "Database(${configuration.name}, ${mutableState.value})"
