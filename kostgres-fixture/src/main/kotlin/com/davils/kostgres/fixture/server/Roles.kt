@@ -22,12 +22,14 @@ public object Roles {
     public const val CERTIFIED: String = "kostgrescert"
     public const val PRIVILEGED: String = "kostgres_bypass"
     public const val OWNER: String = "kostgres_owner"
+    public const val REPLICATOR: String = "kostgres_replicator"
 
     internal val script: String = lines(
         "create role $APPLICATION login password '$PASSWORD' nosuperuser nocreatedb nocreaterole noreplication;",
         "create role $CERTIFIED login nosuperuser nocreatedb nocreaterole noreplication;",
         "create role $PRIVILEGED login password '$PASSWORD' nosuperuser bypassrls;",
         "create role $OWNER login password '$PASSWORD' nosuperuser nocreatedb nocreaterole;",
+        "create role $REPLICATOR login replication password '$PASSWORD';",
     )
 
     internal fun lines(vararg lines: String): String = lines.joinToString(separator = "\n", postfix = "\n")

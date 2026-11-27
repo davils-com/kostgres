@@ -25,24 +25,32 @@ import com.davils.kostgres.fixture.server.Roles
 import com.davils.kostgres.testing.pki.TestPki
 import com.davils.krypt.core.SecretText
 import com.davils.krypt.tls.TlsContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 public object TestDatabases {
     public const val APPLICATION: String = "kostgres-integration"
+    private val FAILOVER_RECHECK: Duration = 1.seconds
 
     public fun secured(
         scope: CoroutineScope,
         server: PostgresServer,
         database: String,
         context: TlsContext = TestPki.shared.context(),
+        failovers: List<Int> = emptyList(),
+        dispatcher: CoroutineDispatcher = Dispatchers.IO,
         configure: DatabaseBuilder.() -> Unit = {},
-    ): Database = postgres(scope, Dispatchers.IO) {
+    ): Database = postgres(scope, dispatcher) {
         applicationName = APPLICATION
         endpoint {
             host = TestPki.HOST
             port = Port(server.port)
             this.database = database
+            hostRecheck = FAILOVER_RECHECK
+            failovers.forEach { failover -> failover(TestPki.HOST, Port(failover)) }
         }
         tls { this.context = context }
         credentials(Roles.APPLICATION, SecretText.of(Roles.PASSWORD))
@@ -53,8 +61,9 @@ public object TestDatabases {
         scope: CoroutineScope,
         server: PostgresServer,
         database: String,
+        dispatcher: CoroutineDispatcher = Dispatchers.IO,
         configure: DatabaseBuilder.() -> Unit = {},
-    ): Database = postgres(scope, Dispatchers.IO) {
+    ): Database = postgres(scope, dispatcher) {
         applicationName = APPLICATION
         endpoint {
             host = server.host

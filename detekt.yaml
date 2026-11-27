@@ -23,7 +23,8 @@ config:
 
 comments:
   # Kreate's test suites live in src/<suite> and, in a multiplatform project, in src/common<Suite> and
-  # src/jvm<Suite>, which the default test exclusions of Detekt do not know.
+  # src/jvm<Suite>, which the default test exclusions of Detekt do not know. The integration harness in
+  # kostgres-fixture is never published and serves the integration tests only, so it counts as test code.
   UndocumentedPublicClass:
     active: true
     excludes: &testSources
@@ -34,6 +35,7 @@ comments:
       - '**/jvmUnitTest/**'
       - '**/commonIntegrationTest/**'
       - '**/jvmIntegrationTest/**'
+      - '**/kostgres-fixture/**'
     searchInNestedClass: true
     searchInInnerClass: true
     searchInInnerObject: true

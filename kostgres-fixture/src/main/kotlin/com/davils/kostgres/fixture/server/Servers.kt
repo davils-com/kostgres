@@ -38,6 +38,7 @@ public object Servers {
         "cat > \"\$PGDATA/pg_hba.conf\" <<'ACCESS'",
         "local all all trust",
         "hostssl all ${Roles.CERTIFIED} all cert",
+        "hostssl replication ${Roles.REPLICATOR} all scram-sha-256",
         "hostssl all all all scram-sha-256",
         "hostnossl all all all reject",
         "ACCESS",
@@ -45,16 +46,18 @@ public object Servers {
 
     public val plain: PostgresServer by lazy { PostgresServer(mapOf(ROLES_SCRIPT to Roles.script)) }
 
-    public val secured: PostgresServer by lazy {
+    public val secured: PostgresServer by lazy { PostgresServer(securedFiles()) }
+
+    public val replicated: Replication by lazy { Replication.start(securedFiles()) }
+
+    private fun securedFiles(): Map<String, String> {
         val material = TestPki.shared.server
-        PostgresServer(
-            mapOf(
-                "$SOURCE/server.crt" to material.chain,
-                "$SOURCE/server.key" to material.key,
-                "$SOURCE/ca.crt" to material.authority,
-                "$SCRIPTS/10-tls.sh" to hardening,
-                ROLES_SCRIPT to Roles.script,
-            ),
+        return mapOf(
+            "$SOURCE/server.crt" to material.chain,
+            "$SOURCE/server.key" to material.key,
+            "$SOURCE/ca.crt" to material.authority,
+            "$SCRIPTS/10-tls.sh" to hardening,
+            ROLES_SCRIPT to Roles.script,
         )
     }
 }

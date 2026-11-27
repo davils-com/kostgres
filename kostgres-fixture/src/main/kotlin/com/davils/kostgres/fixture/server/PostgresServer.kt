@@ -27,6 +27,7 @@ import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
 
+@Suppress("SpreadOperator")
 public class PostgresServer(
     files: Map<String, String>,
     network: Network? = null,
