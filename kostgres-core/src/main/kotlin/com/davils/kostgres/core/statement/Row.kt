@@ -27,6 +27,7 @@ public interface Row {
     /**
      * Reads [column] as [type].
      *
+     * @param T the Kotlin type of the value.
      * @param column the name of the column.
      * @param type the type to read it as.
      * @return the value.
@@ -38,6 +39,7 @@ public interface Row {
     /**
      * Reads [column] as [type].
      *
+     * @param T the Kotlin type of the value.
      * @param column the name of the column.
      * @param type the type to read it as.
      * @return the value, or `null` if the column is SQL `NULL`.

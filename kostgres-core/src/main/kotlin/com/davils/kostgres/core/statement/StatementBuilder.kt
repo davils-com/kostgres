@@ -18,6 +18,8 @@ package com.davils.kostgres.core.statement
 
 import com.davils.kore.core.annotation.DavilsDsl
 import com.davils.kostgres.core.internal.statement.Bound
+import com.davils.kostgres.core.name.Identifier
+import com.davils.kostgres.core.name.QualifiedName
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import java.math.BigDecimal
@@ -36,9 +38,36 @@ import kotlin.uuid.Uuid
 public class StatementBuilder internal constructor() {
     internal val values: MutableMap<String, Bound<*>> = linkedMapOf()
 
+    internal val identifiers: MutableMap<String, String> = linkedMapOf()
+
+    /**
+     * Binds [name] to the name [value], such as a table chosen at run time. The parameter becomes [value] quoted in
+     * the text of the statement, not a bound value; an [Identifier] holds nothing but lower-case letters, digits and
+     * underscores, so it can never end its quotes.
+     *
+     * @param name the parameter without its colon.
+     * @param value the name.
+     * @since 1.0.0
+     */
+    public fun identifier(name: String, value: Identifier) {
+        identifiers[name] = value.quoted
+    }
+
+    /**
+     * Binds [name] to the name [value] with its schema, quoted part by part, as [identifier] does.
+     *
+     * @param name the parameter without its colon.
+     * @param value the name.
+     * @since 1.0.0
+     */
+    public fun identifier(name: String, value: QualifiedName) {
+        identifiers[name] = value.quoted
+    }
+
     /**
      * Binds [name] to [value] as [type].
      *
+     * @param T the Kotlin type of the value.
      * @param name the parameter without its colon.
      * @param type the type of the parameter.
      * @param value the value, or `null` for SQL `NULL`.

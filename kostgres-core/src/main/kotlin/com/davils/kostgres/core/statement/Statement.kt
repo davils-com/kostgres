@@ -21,13 +21,21 @@ import com.davils.kostgres.core.internal.statement.Bound
 /**
  * A statement with its parameters bound, built by [statement].
  *
- * @property sql the text of the statement as it was written, with its named parameters.
- * @property kind the first keyword of the statement in lower case, such as `select`, or `other`; spans and meters
- *   name a statement by it and never by its text.
  * @since 1.0.0
  */
 public class Statement internal constructor(
+    /**
+     * The text of the statement as it was written, with its named parameters.
+     *
+     * @since 1.0.0
+     */
     public val sql: String,
+    /**
+     * The first keyword of the statement in lower case, such as `select`, or `other`; spans and meters name a
+     * statement by it and never by its text.
+     *
+     * @since 1.0.0
+     */
     public val kind: String,
     internal val compiled: String,
     internal val bindings: List<Bound<*>>,

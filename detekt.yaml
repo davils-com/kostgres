@@ -231,6 +231,11 @@ naming:
     minimumFunctionNameLength: 2
 
 complexity:
+  # A transaction is the one surface every call of a block reaches: statements, cursors, COPY, savepoints and locks.
+  ComplexInterface:
+    active: true
+    excludes:
+      - '**/transaction/Transaction.kt'
   # DSL builders and the factories of value types are wide by design: one function per option or overload.
   TooManyFunctions:
     allowedFunctionsPerFile: 25

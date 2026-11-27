@@ -22,10 +22,23 @@ import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kore.core.collection.immutableList
 import com.davils.kostgres.core.Limits
 
-internal class NamedSql private constructor(val text: String, val names: List<String>) {
+internal class NamedSql private constructor(private val segments: List<String>, val names: List<String>) {
+    val text: String get() = compiled(emptyMap())
+
+    fun compiled(identifiers: Map<String, String>): String {
+        val text = StringBuilder(segments.first())
+        names.forEachIndexed { position, name ->
+            text.append(identifiers[name] ?: PLACEHOLDER)
+            text.append(segments[position + 1])
+        }
+        return text.toString()
+    }
+
     companion object {
+        private const val PLACEHOLDER: String = "?"
         private const val UNTERMINATED: String = "A statement ends inside a literal, a quoted name or a comment"
         private const val TOO_MANY: String = "A statement has more than ${Limits.MAX_PARAMETERS} parameters"
+        private val DEPTHS: Map<String, Int> = mapOf("/*" to 1, "*/" to -1)
         private const val TOO_LONG: String = "A statement is longer than ${Limits.MAX_STATEMENT_LENGTH} characters"
 
         fun parse(source: String): NamedSql {
@@ -33,21 +46,29 @@ internal class NamedSql private constructor(val text: String, val names: List<St
             val lexer = Lexer(source)
             lexer.run()
             require(lexer.names.size <= Limits.MAX_PARAMETERS) { TOO_MANY }
-            return NamedSql(text = lexer.output.toString(), names = lexer.names.immutableList())
+            lexer.cut()
+            return NamedSql(segments = lexer.segments.immutableList(), names = lexer.names.immutableList())
         }
 
         private class Lexer(private val source: String) {
             val output: StringBuilder = StringBuilder(source.length)
             val names: MutableList<String> = mutableListOf()
+            val segments: MutableList<String> = mutableListOf()
             private var index: Int = 0
 
             fun run() {
                 while (index < source.length) step()
             }
 
+            fun cut() {
+                segments += output.toString()
+                output.clear()
+            }
+
             private fun step() {
                 val current = source[index]
                 val next = source.getOrNull(index + 1)
+                val start = index
                 when {
                     current == '\'' -> quoted('\'', isEscaping = isEscapeString())
                     current == '"' -> quoted('"', isEscaping = false)
@@ -56,8 +77,8 @@ internal class NamedSql private constructor(val text: String, val names: List<St
                     current == '$' -> dollar()
                     current == ':' -> colon(next)
                     current == '?' -> marker()
-                    else -> copy(1)
                 }
+                if (index == start) copy(1)
             }
 
             private fun isEscapeString(): Boolean {
@@ -72,18 +93,16 @@ internal class NamedSql private constructor(val text: String, val names: List<St
                 while (position < source.length) {
                     val character = source[position]
                     val isEscape = isEscaping && character == '\\'
-                    if (isEscape) {
-                        position += 2
-                        continue
-                    }
-                    if (character == quote && source.getOrNull(position + 1) == quote) {
-                        position += 2
-                        continue
-                    }
-                    if (character == quote) return copyTo(position + 1)
-                    position++
+                    val isDoubled = character == quote && source.getOrNull(position + 1) == quote
+                    if (character == quote && !isDoubled) return copyTo(position + 1)
+                    position += widthOf(isEscape || isDoubled)
                 }
                 throw IllegalArgumentException(UNTERMINATED)
+            }
+
+            private fun widthOf(isPair: Boolean): Int {
+                if (isPair) return 2
+                return 1
             }
 
             private fun lineComment() {
@@ -96,7 +115,7 @@ internal class NamedSql private constructor(val text: String, val names: List<St
                 var depth = 0
                 var position = index
                 while (position < source.length - 1) {
-                    val pair = source.substring(position, position + 2)
+                    val pair = source.substring(startIndex = position, endIndex = position + 2)
                     val delta = depthChange(pair)
                     depth += delta
                     if (delta != 0) position++
@@ -106,23 +125,24 @@ internal class NamedSql private constructor(val text: String, val names: List<St
                 throw IllegalArgumentException(UNTERMINATED)
             }
 
-            private fun depthChange(pair: String): Int {
-                if (pair == "/*") return 1
-                if (pair == "*/") return -1
-                return 0
-            }
+            private fun depthChange(pair: String): Int = DEPTHS[pair] ?: 0
 
             private fun dollar() {
                 val close = source.indexOf('$', index + 1)
-                val tag = close.takeIf { found -> found > 0 }?.let { found -> source.substring(index, found + 1) }
+                val tag = tagUpTo(close)
                 if (tag == null || !isDollarTag(tag)) return copy(1)
                 val end = source.indexOf(tag, close + 1)
                 require(end >= 0) { UNTERMINATED }
                 copyTo(end + tag.length)
             }
 
+            private fun tagUpTo(close: Int): String? {
+                if (close <= 0) return null
+                return source.substring(startIndex = index, endIndex = close + 1)
+            }
+
             private fun isDollarTag(tag: String): Boolean {
-                val inner = tag.substring(1, tag.length - 1)
+                val inner = tag.substring(startIndex = 1, endIndex = tag.length - 1)
                 if (inner.isEmpty()) return true
                 return isNameStart(inner.first()) && inner.all(::isNamePart)
             }
@@ -133,8 +153,8 @@ internal class NamedSql private constructor(val text: String, val names: List<St
                 if (!isParameter) return copy(1)
                 var end = index + 2
                 while (end < source.length && isNamePart(source[end])) end++
-                names += source.substring(index + 1, end)
-                output.append('?')
+                names += source.substring(startIndex = index + 1, endIndex = end)
+                cut()
                 index = end
             }
 

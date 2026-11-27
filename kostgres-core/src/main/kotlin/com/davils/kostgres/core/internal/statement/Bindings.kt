@@ -17,12 +17,26 @@
 package com.davils.kostgres.core.internal.statement
 
 internal object Bindings {
-    fun ordered(parsed: NamedSql, values: Map<String, Bound<*>>): List<Bound<*>> {
-        val missing = parsed.names.firstOrNull { name -> name !in values }
-        require(missing == null) { "The parameter :$missing of a statement has no value" }
-        val unused = values.keys.firstOrNull { name -> name !in parsed.names }
-        require(unused == null) { "The value :$unused is not a parameter of its statement" }
-        return parsed.names.map { name -> values.getValue(name) }
+    private const val OTHER: String = "other"
+
+    private val KINDS: Set<String> = setOf(
+        "select", "insert", "update", "delete", "merge", "with", "values", "call", "do",
+        "create", "alter", "drop", "truncate", "grant", "revoke", "lock", "copy", "refresh", "vacuum", "analyze",
+    )
+
+    fun ordered(
+        parsed: NamedSql,
+        values: Map<String, Bound<*>>,
+        identifiers: Map<String, String> = emptyMap(),
+    ): List<Bound<*>> {
+        val twice = identifiers.keys.firstOrNull { name -> name in values }
+        require(twice == null) { "The parameter :${twice.orEmpty()} of a statement is bound as a value and as a name" }
+        val names = parsed.names.filter { name -> name !in identifiers }
+        val missing = names.firstOrNull { name -> name !in values }
+        require(missing == null) { "The parameter :${missing.orEmpty()} of a statement has no value" }
+        val unused = (values.keys + identifiers.keys).firstOrNull { name -> name !in parsed.names }
+        require(unused == null) { "The value :${unused.orEmpty()} is not a parameter of its statement" }
+        return names.map { name -> values.getValue(name) }
     }
 
     fun kindOf(sql: String): String {
@@ -32,11 +46,4 @@ internal object Bindings {
         val kind = word.lowercase()
         return kind.takeIf { found -> found in KINDS } ?: OTHER
     }
-
-    private const val OTHER: String = "other"
-
-    private val KINDS: Set<String> = setOf(
-        "select", "insert", "update", "delete", "merge", "with", "values", "call", "do",
-        "create", "alter", "drop", "truncate", "grant", "revoke", "lock", "copy", "refresh", "vacuum", "analyze",
-    )
 }

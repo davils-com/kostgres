@@ -21,12 +21,20 @@ import com.davils.kostgres.core.internal.statement.Bound
 /**
  * One statement with many sets of parameters, sent to the server together, built by [batch].
  *
- * @property sql the text of the statement as it was written.
- * @property kind the first keyword of the statement in lower case, such as `insert`, or `other`.
  * @since 1.0.0
  */
 public class Batch internal constructor(
+    /**
+     * The text of the statement as it was written, with its named parameters.
+     *
+     * @since 1.0.0
+     */
     public val sql: String,
+    /**
+     * The first keyword of the statement in lower case, such as `insert`, or `other`.
+     *
+     * @since 1.0.0
+     */
     public val kind: String,
     internal val compiled: String,
     internal val rows: List<List<Bound<*>>>,

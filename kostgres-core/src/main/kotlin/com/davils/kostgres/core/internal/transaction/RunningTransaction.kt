@@ -40,6 +40,9 @@ import com.davils.kostgres.core.statement.Statement
 import com.davils.kostgres.core.transaction.Isolation
 import com.davils.kostgres.core.transaction.Transaction
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import kotlinx.io.RawSink
 import kotlinx.io.RawSource
@@ -95,24 +98,19 @@ internal class RunningTransaction(
     override suspend fun batch(batch: Batch): Outcome<List<Long>, DatabaseFailure> =
         traced(batch.kind) { session -> session.run { connection -> Executions.batch(connection, batch) } }
 
-    override suspend fun <T> each(
-        statement: Statement,
-        fetchSize: Int?,
-        row: (Row) -> T,
-        consume: suspend (T) -> Unit,
-    ): Outcome<Long, DatabaseFailure> {
-        state.consume()
+    override fun <T> rows(statement: Statement, fetchSize: Int?, row: (Row) -> T): Flow<T> {
         val size = fetchSize ?: this.fetchSize
         require(size in 1..Limits.MAX_FETCH_SIZE) { "A fetch size is between 1 and ${Limits.MAX_FETCH_SIZE}" }
-        val opened = performed { session -> session.run { connection -> Executions.open(connection, statement, size) } }
-        val cursor = when (opened) {
-            is Outcome.Success -> opened.value
-            is Outcome.Failure -> return opened
-        }
-        try {
-            return drained(cursor, size, row, consume)
-        } finally {
-            withContext(NonCancellable) { calls.settle(Phase.Execute) { session -> session.run { cursor.close() } } }
+        return flow {
+            val opened = performed { session -> session.run { connection -> opened(connection, statement, size) } }
+            val cursor = opened.bind()
+            try {
+                streamed(cursor = cursor, size = size, row = row)
+            } finally {
+                withContext(NonCancellable) {
+                    calls.settle(Phase.Execute) { session -> session.run { cursor.close() } }
+                }
+            }
         }
     }
 
@@ -163,37 +161,30 @@ internal class RunningTransaction(
     suspend fun tightened(statement: Duration, lock: Duration): Outcome<Unit, DatabaseFailure> {
         val settings = buildMap {
             if (statement < statementTimeout) {
-                put(
-                    TransactionSettings.STATEMENT_TIMEOUT,
-                    TransactionSettings.of(statement),
-                )
+                put(key = TransactionSettings.STATEMENT_TIMEOUT, value = TransactionSettings.of(statement))
             }
-            if (lock < lockTimeout) put(TransactionSettings.LOCK_TIMEOUT, TransactionSettings.of(lock))
+            if (lock < lockTimeout) put(key = TransactionSettings.LOCK_TIMEOUT, value = TransactionSettings.of(lock))
         }
         if (settings.isEmpty()) return Outcome.Success(Unit)
         val applied = performed { session -> session.settings(settings) }
-        if (applied is Outcome.Failure) return applied
-        statementTimeout = minOf(statementTimeout, statement)
-        lockTimeout = minOf(lockTimeout, lock)
+        if (applied is Outcome.Success) {
+            statementTimeout = minOf(a = statementTimeout, b = statement)
+            lockTimeout = minOf(a = lockTimeout, b = lock)
+        }
         return applied
     }
 
-    private suspend fun <T> drained(
-        cursor: Cursor,
-        size: Int,
-        row: (Row) -> T,
-        consume: suspend (T) -> Unit,
-    ): Outcome<Long, DatabaseFailure> {
-        var count = 0L
-        while (true) {
+    private fun opened(connection: Connection, statement: Statement, size: Int): Cursor =
+        Executions.open(connection = connection, statement = statement, fetchSize = size)
+
+    private suspend fun <T> FlowCollector<T>.streamed(cursor: Cursor, size: Int, row: (Row) -> T) {
+        var isMore = true
+        while (isMore) {
             val fetched = performed { session -> session.run { cursor.fetch(size, row) } }
-            val rows = when (fetched) {
-                is Outcome.Success -> fetched.value
-                is Outcome.Failure -> return fetched
-            }
-            rows.forEach { value -> consume(value) }
-            count += rows.size
-            if (rows.size < size) return Outcome.Success(count)
+            val rows = fetched.bind()
+            if (rows.isNotEmpty()) state.consume()
+            rows.forEach { value -> emit(value) }
+            isMore = rows.size == size
         }
     }
 

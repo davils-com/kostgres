@@ -25,6 +25,7 @@ import com.davils.kostgres.core.lock.LockMode
 import com.davils.kostgres.core.statement.Batch
 import com.davils.kostgres.core.statement.Row
 import com.davils.kostgres.core.statement.Statement
+import kotlinx.coroutines.flow.Flow
 import kotlinx.io.RawSink
 import kotlinx.io.RawSource
 import java.sql.Connection
@@ -59,6 +60,7 @@ public interface Transaction {
      * which is then rolled back and returns that failure. It lets a block read its results as values, such as
      * `val id = single(find) { row -> row["id", SqlType.Int8] }.bind()`.
      *
+     * @param T the type of the result.
      * @return the value of the call.
      * @since 1.0.0
      */
@@ -79,6 +81,7 @@ public interface Transaction {
      * A result of more rows than the most collected rows of `Limits` fails with `Unsupported`; read such a result
      * with [each] instead.
      *
+     * @param T the type of the result.
      * @param statement the statement.
      * @param row maps the current row; it runs on the dispatcher of the database and must not suspend or keep the row.
      * @return the mapped rows.
@@ -89,6 +92,7 @@ public interface Transaction {
     /**
      * Runs [statement] and maps its first row with [row].
      *
+     * @param T the type of the result.
      * @param statement the statement.
      * @param row maps the row.
      * @return the mapped row, or `null` if the statement returned none.
@@ -106,26 +110,25 @@ public interface Transaction {
     public suspend fun batch(batch: Batch): Outcome<List<Long>, DatabaseFailure>
 
     /**
-     * Reads the result of [statement] through a cursor, [fetchSize] rows at a time, and hands every mapped row to
-     * [consume], so a result of any size reads in constant memory.
+     * Reads the result of [statement] through a cursor, [fetchSize] rows at a time, as a flow that emits every mapped
+     * row, so a result of any size reads in constant memory. The flow is cold and belongs to this transaction: it
+     * opens its cursor when it is collected, closes it when the collection ends, and must be collected inside the
+     * block of the transaction.
      *
-     * [consume] may suspend and may have effects outside the database, so a transaction that called [each] is never
-     * tried again.
+     * A failure of the database ends the collection and the transaction with that failure, as [bind] does. The
+     * transaction stays retryable until the flow emits its first row; once a row left the flow, its consumer may have
+     * acted on it, so the transaction is never tried again.
      *
+     * @param T the type of a mapped row.
      * @param statement the statement.
      * @param fetchSize how many rows are fetched at once, from 1 to the largest fetch size of `Limits`, or `null` for
      *   the fetch size of the connection.
-     * @param row maps the current row; it runs on the dispatcher of the database and must not suspend or keep the row.
-     * @param consume receives every mapped row, in order.
-     * @return the count of rows read.
+     * @param row maps the current row; it runs on the dispatcher of the database and must not keep the row.
+     * @return the rows.
+     * @throws IllegalArgumentException if [fetchSize] is outside its limits.
      * @since 1.0.0
      */
-    public suspend fun <T> each(
-        statement: Statement,
-        fetchSize: Int? = null,
-        row: (Row) -> T,
-        consume: suspend (T) -> Unit,
-    ): Outcome<Long, DatabaseFailure>
+    public fun <T> rows(statement: Statement, fetchSize: Int? = null, row: (Row) -> T): Flow<T>
 
     /**
      * Copies the data of [source] into a table with `COPY ... FROM STDIN`.
@@ -156,6 +159,7 @@ public interface Transaction {
      * while the transaction goes on, unless the failure ended the connection. Savepoints nest up to the largest
      * savepoint depth of `Limits`.
      *
+     * @param T the type of the result.
      * @param block the work behind the savepoint.
      * @return the value of [block], or the failure inside it.
      * @since 1.0.0
@@ -189,6 +193,7 @@ public interface Transaction {
      * The connection refuses with an [IllegalStateException] to commit, roll back other than to a savepoint, close,
      * abort, unwrap or reconfigure itself, so the transaction stays in the hands of Kostgres.
      *
+     * @param T the type of the result.
      * @param block the work on the connection; it runs on the dispatcher of the database.
      * @return the value of [block].
      * @throws IllegalStateException if [block] calls one of the refused methods of the connection.

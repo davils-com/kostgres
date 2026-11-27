@@ -30,7 +30,7 @@ import com.davils.kostgres.core.name.QualifiedName
  * The statement is written from identifiers and a fixed format only, so nothing of the data reaches its text.
  *
  * @property table the table.
- * @property columns the columns in the order of the data, or empty for every column in the order of the table.
+ * @param columns the columns in the order of the data, or empty for every column in the order of the table.
  * @property format the format of the data.
  * @throws IllegalArgumentException if [columns] names a column twice or more than the most columns of [Limits].
  * @since 1.0.0

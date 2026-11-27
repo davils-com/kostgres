@@ -33,6 +33,7 @@ import kotlin.time.toJavaInstant
 import kotlin.time.toKotlinInstant
 import kotlin.uuid.toJavaUuid
 import kotlin.uuid.toKotlinUuid
+import java.sql.Array as JdbcArray
 import java.time.LocalDate as JavaLocalDate
 import java.time.LocalDateTime as JavaLocalDateTime
 import java.util.UUID as JavaUuid
@@ -41,13 +42,20 @@ import kotlin.uuid.Uuid as KotlinUuid
 /**
  * A type of PostgreSQL that a parameter is bound as and a column is read as, with the Kotlin type it maps to.
  *
- * The type decides how a value travels, so a value never reaches SQL as text that was put together.
+ * The type decides how a value travels, so a value never reaches SQL as text that was put together. Its type
+ * parameter is the Kotlin type of a value.
  *
- * @param T the Kotlin type of a value.
- * @property sqlName the name of the type in SQL, such as `bigint`.
  * @since 1.0.0
  */
-public sealed class SqlType<T : Any>(public val sqlName: String, private val jdbcType: Int) {
+public sealed class SqlType<T : Any>(
+    /**
+     * The name of the type in SQL, such as `bigint`.
+     *
+     * @since 1.0.0
+     */
+    public val sqlName: String,
+    private val jdbcType: Int,
+) {
     internal abstract fun write(statement: PreparedStatement, index: Int, value: T)
 
     internal abstract fun read(rows: ResultSet, column: String): T?
@@ -144,8 +152,8 @@ public sealed class SqlType<T : Any>(public val sqlName: String, private val jdb
         }
 
         override fun read(rows: ResultSet, column: String): Boolean? {
-            val value = rows.getBoolean(column)
-            return value.takeUnless { rows.wasNull() }
+            val isTrue = rows.getBoolean(column)
+            return isTrue.takeUnless { rows.wasNull() }
         }
     }
 
@@ -292,7 +300,9 @@ public sealed class SqlType<T : Any>(public val sqlName: String, private val jdb
     }
 }
 
-private inline fun <reified E : Any> elementsOf(array: java.sql.Array): List<E> {
+private const val NULL_ELEMENT: String = "The array holds NULL, which a list of non-null values cannot hold"
+
+private inline fun <reified E : Any> elementsOf(array: JdbcArray): List<E> {
     val elements = array.array as Array<*>
-    return elements.map { element -> element as E }
+    return elements.map { element -> (element ?: error(NULL_ELEMENT)) as E }
 }

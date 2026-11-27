@@ -51,8 +51,8 @@ internal object Executions {
         prepared(connection, statement) { prepared ->
             prepared.maxRows = 1
             prepared.executeQuery().use { rows ->
-                if (!rows.next()) return@use null
-                row(ResultSetRow(rows))
+                val first = rows.takeIf { found -> found.next() }
+                first?.let { found -> row(ResultSetRow(found)) }
             }
         }
 
@@ -66,24 +66,29 @@ internal object Executions {
             counts.map { count -> count.coerceAtLeast(0) }
         }
 
+    @Suppress("MissingUseCall")
     fun open(connection: Connection, statement: Statement, fetchSize: Int): Cursor {
         val prepared = connection.prepareStatement(statement.compiled)
+        var isOpened = false
         try {
             bind(prepared, statement.bindings)
             prepared.fetchSize = fetchSize
-            return Cursor(prepared, prepared.executeQuery())
-        } catch (failure: Throwable) {
-            prepared.close()
-            throw failure
+            val cursor = Cursor(prepared, prepared.executeQuery())
+            isOpened = true
+            return cursor
+        } finally {
+            if (!isOpened) prepared.close()
         }
     }
 
+    @Suppress("MissingUseCall")
     fun copyIn(connection: Connection, statement: CopyStatement, source: RawSource): Long {
         val copy = connection.unwrap(PGConnection::class.java).copyAPI
         val input = source.buffered()
         return copy.copyIn(statement.into, input.asInputStream())
     }
 
+    @Suppress("MissingUseCall")
     fun copyOut(connection: Connection, statement: CopyStatement, sink: RawSink): Long {
         val copy = connection.unwrap(PGConnection::class.java).copyAPI
         val output = sink.buffered()
