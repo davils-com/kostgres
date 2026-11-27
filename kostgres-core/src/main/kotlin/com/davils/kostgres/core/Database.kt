@@ -21,8 +21,10 @@ import com.davils.kollect.core.health.HealthIndicator
 import com.davils.kollect.core.health.ReasonCode
 import com.davils.kontinuity.core.Environment
 import com.davils.kontinuity.core.environment
+import com.davils.kore.core.dsl.ValidatingBuilder
 import com.davils.kore.core.outcome.Outcome
 import com.davils.kore.core.outcome.map
+import com.davils.kore.core.validation.Validatable
 import com.davils.kostgres.core.failure.DatabaseFailure
 import com.davils.kostgres.core.failure.UnsupportedReason
 import com.davils.kostgres.core.internal.credentials.CredentialsCache
@@ -43,9 +45,11 @@ import com.davils.kostgres.core.internal.tenancy.Tenancy
 import com.davils.kostgres.core.internal.transaction.CancelEscalation
 import com.davils.kostgres.core.internal.transaction.TransactionRunner
 import com.davils.kostgres.core.internal.wiring.DatabaseSeams
+import com.davils.kostgres.core.lock.ElectionOptions
+import com.davils.kostgres.core.lock.ElectionOptionsBuilder
 import com.davils.kostgres.core.lock.Leadership
 import com.davils.kostgres.core.lock.LockKey
-import com.davils.kostgres.core.lock.LockMode
+import com.davils.kostgres.core.lock.SessionLockOptionsBuilder
 import com.davils.kostgres.core.transaction.Commit
 import com.davils.kostgres.core.transaction.Transaction
 import com.davils.kostgres.core.transaction.TransactionOptions
@@ -64,7 +68,6 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * A PostgreSQL database: a primary, its replicas and their pools, built by [postgres].
@@ -107,14 +110,30 @@ public class Database internal constructor(
     )
     private val scheduler = PoolScheduler(scope, dispatcher, configuration.telemetry.timeSource)
     private val seams: DatabaseSeams = seamsOf(credentials, scheduler)
-    private val primary = Node(PRIMARY, poolOf(seams.primary), isPrimary = true, initial = NodeStatus())
+    private val primary = Node(name = PRIMARY, pool = poolOf(seams.primary), isPrimary = true, initial = NodeStatus())
     private val replicas: List<Node> = seams.replicas.mapIndexed { index, api ->
-        Node("$REPLICA${index + 1}", poolOf(api), isPrimary = false, initial = NodeStatus(isReachable = false))
+        Node(
+            name = "$REPLICA${index + 1}",
+            pool = poolOf(api),
+            isPrimary = false,
+            initial = NodeStatus(isReachable = false),
+        )
     }
-    private val router = Router(primary, replicas, configuration.replicas, telemetry)
-    private val guard = Guard(configuration.resilience, configuration.name, resilienceEnvironment())
+    private val router = Router(
+        primary = primary,
+        replicas = replicas,
+        configuration = configuration.replicas,
+        telemetry = telemetry,
+    )
+    private val resilience = resilienceEnvironment()
+    private val guard = Guard(configuration.resilience, configuration.name, resilience)
     private val queries = NodeQueries(dispatcher, classifier)
-    private val locks = SessionLocks(primary, dispatcher, classifier, configuration.telemetry.timeSource)
+    private val locks = SessionLocks(
+        primary = primary,
+        dispatcher = dispatcher,
+        classifier = classifier,
+        timeSource = configuration.telemetry.timeSource,
+    )
     private val runner = TransactionRunner(
         router = router,
         tenancy = Tenancy(configuration.tenancy),
@@ -139,7 +158,12 @@ public class Database internal constructor(
         telemetry.pools { (listOf(primary) + replicas).associate { node -> node.name to node.pool.gauges() } }
         telemetry.lags { replicas.associate { node -> node.name to node.status.value.lag } }
         if (replicas.isNotEmpty()) {
-            val monitor = ReplicaMonitor(router, queries, telemetry, configuration.replicas.checkInterval)
+            val monitor = ReplicaMonitor(
+                router = router,
+                queries = queries,
+                telemetry = telemetry,
+                interval = configuration.replicas.checkInterval,
+            )
             scope.launch { monitor.run() }
         }
     }
@@ -155,15 +179,22 @@ public class Database internal constructor(
     public suspend fun connect(): Outcome<ServerInfo, DatabaseFailure> {
         if (mutableState.value == DatabaseState.Closed) return Outcome.Failure(DatabaseFailure.Closed)
         val reached = queries.ask(primary) { connection -> connection.isValid(VALIDATION_SECONDS) }
-        val facts = seams.handshake.facts
-        if (reached is Outcome.Failure) {
-            telemetry.unreachable(reached.failure)
-            return reached
+        return when (reached) {
+            is Outcome.Success -> reachedServer()
+            is Outcome.Failure -> unreachable(reached.failure)
         }
-        val version = facts?.version ?: UNKNOWN_VERSION
-        mutableState.compareAndSet(DatabaseState.Created, DatabaseState.Ready)
+    }
+
+    private fun reachedServer(): Outcome<ServerInfo, DatabaseFailure> {
+        val version = seams.handshake.facts?.version ?: UNKNOWN_VERSION
+        mutableState.compareAndSet(expect = DatabaseState.Created, update = DatabaseState.Ready)
         telemetry.connected(version)
         return Outcome.Success(ServerInfo(version))
+    }
+
+    private fun unreachable(failure: DatabaseFailure): Outcome<ServerInfo, DatabaseFailure> {
+        telemetry.unreachable(failure)
+        return Outcome.Failure(failure)
     }
 
     override suspend fun <T> transaction(
@@ -180,6 +211,7 @@ public class Database internal constructor(
      * Runs [block] in a transaction that may write, as [transaction] does, and returns where the primary stood after
      * the commit when the options track the position, so a later read can wait for it on a replica.
      *
+     * @param T the type of the result.
      * @param options tunes the transaction.
      * @param block the work.
      * @return the value of [block] with the position, or why the transaction failed.
@@ -195,55 +227,56 @@ public class Database internal constructor(
      * Holds the session lock of [key] while [block] runs, on a connection of the primary that is kept for it. Unlike
      * a lock of a transaction, it spans as many transactions as [block] runs, such as the batches of a long job.
      *
+     * The connection that holds the lock is checked every heartbeat while [block] runs. When a check finds it broken,
+     * the lock is gone with it, so [block] is cancelled and the call fails with that failure of the connection.
+     *
+     * @param T the type of the result.
      * @param key the key.
-     * @param mode whether the lock is exclusive or shared.
-     * @param wait how long to wait for the lock; zero by default, so a held lock fails at once.
+     * @param options tunes the lock: its mode, how long to wait for it and the heartbeat.
      * @param block the work under the lock.
-     * @return the value of [block]; a timeout of the kind `Lock` when another session held the lock longer than
-     *   [wait]; `Unsupported` behind a pooler in transaction mode.
+     * @return the value of [block]; `Invalid` for invalid options; a timeout of the kind `Lock` when another session
+     *   held the lock longer than the wait; the failure of the connection when it broke while [block] ran;
+     *   `Unsupported` behind a pooler in transaction mode; `Closed` after [close].
      * @throws Throwable whatever [block] throws, after the lock was released.
      * @since 1.0.0
      */
     public suspend fun <T> sessionLock(
         key: LockKey,
-        mode: LockMode = LockMode.Exclusive,
-        wait: Duration = Duration.ZERO,
+        options: SessionLockOptionsBuilder.() -> Unit = {},
         block: suspend () -> T,
     ): Outcome<T, DatabaseFailure> {
         val refusal = sessionRefusal()
         if (refusal != null) return Outcome.Failure(refusal)
-        return locks.locked(key, mode, wait, block)
+        return when (val built = builtOf(SessionLockOptionsBuilder(), options)) {
+            is Outcome.Success -> locks.locked(key, built.value, block)
+            is Outcome.Failure -> built
+        }
     }
 
     /**
-     * Enters the election [election] and competes for its leadership until the returned leadership is closed or the
-     * database is closed. The leadership is held as a session lock on a connection of the primary that is checked
-     * every [heartbeat]; a process that did not win tries again every [retry].
+     * Enters the election of [key] and competes for its leadership for as long as [scope] lives. Every process that
+     * competes names the same key; the process that holds its session lock on a connection of the primary leads.
      *
-     * @param election the name of the election, the same in every process that competes.
-     * @param heartbeat how often the leader checks its connection; five seconds by default.
-     * @param retry how long a process that does not lead waits before it tries again; five seconds by default.
-     * @return the leadership.
-     * @throws IllegalArgumentException if [election] is blank, or a duration is not positive.
-     * @throws IllegalStateException if the database is closed or sits behind a pooler in transaction mode.
+     * A leader checks that connection every heartbeat and becomes a candidate again as soon as a check fails. A
+     * candidate tries again after a backoff that grows with full jitter from the retry to the longest retry, and
+     * starts over at the retry once it led. Cancelling [scope] or closing the database resigns: a leader releases
+     * the lock, and the leadership ends as [Leadership.Resigned].
+     *
+     * @param key the key of the election, the same in every process that competes.
+     * @param scope the scope the election runs in; it resigns when the scope ends.
+     * @param options tunes the heartbeat and the backoff of the election.
+     * @return where the process stands in the election, starting as [Leadership.Candidate]; `Invalid` for invalid
+     *   options; `Unsupported` behind a pooler in transaction mode; `Closed` after [close].
      * @since 1.0.0
      */
     public fun leader(
-        election: String,
-        heartbeat: Duration = DEFAULT_HEARTBEAT,
-        retry: Duration = DEFAULT_HEARTBEAT,
-    ): Leadership {
-        require(election.isNotBlank()) { "An election has a name" }
-        require(
-            heartbeat.isPositive() && retry.isPositive(),
-        ) { "The heartbeat and the retry of an election are positive" }
-        check(
-            sessionRefusal() == null,
-        ) { "A closed database or a database behind a pooler in transaction mode leads no election" }
-        val isLeading = MutableStateFlow(false)
-        val contest = Election(election, locks, telemetry, heartbeat, retry, isLeading)
-        val job = scope.launch { contest.run() }
-        return Leadership(election, isLeading.asStateFlow(), job)
+        key: LockKey,
+        scope: CoroutineScope,
+        options: ElectionOptionsBuilder.() -> Unit = {},
+    ): Outcome<StateFlow<Leadership>, DatabaseFailure> {
+        val refusal = sessionRefusal()
+        if (refusal != null) return Outcome.Failure(refusal)
+        return builtOf(ElectionOptionsBuilder(), options).map { built -> elected(key, scope, built) }
     }
 
     /**
@@ -256,10 +289,8 @@ public class Database internal constructor(
      */
     public suspend fun drain(timeout: Duration): Boolean {
         val pools = (listOf(primary) + replicas).map { node -> node.pool.inUse }
-        val idle = withTimeoutOrNull(timeout) {
-            combine(pools) { counts -> counts.all { count -> count == 0 } }.first { isIdle -> isIdle }
-        }
-        return idle != null
+        val idle = combine(pools) { counts -> counts.all { count -> count == 0 } }
+        return withTimeoutOrNull(timeout) { idle.first { isIdle -> isIdle } } == true
     }
 
     /**
@@ -279,12 +310,17 @@ public class Database internal constructor(
     }
 
     override suspend fun check(): Health {
-        if (mutableState.value == DatabaseState.Closed) return Health.down(ReasonCode.Reported)
-        if (!primary.isReachable) return Health.down(ReasonCode.CheckFailed)
-        val isBreakerOpen = guard.breaker?.state?.isPermitting == false
+        val isClosed = mutableState.value == DatabaseState.Closed
+        if (isClosed || !primary.isReachable) return Health.down(reasonOf(isClosed))
+        val breaker = guard.breaker
+        val isBreakerOpen = breaker != null && !breaker.state.isPermitting
         val isReplicaShort = replicas.any { replica -> !router.isServing(replica.status.value) }
-        if (isBreakerOpen || isReplicaShort) return Health.degraded(ReasonCode.StateMatched)
-        return Health.Up
+        return Health.degraded(ReasonCode.StateMatched).takeIf { isBreakerOpen || isReplicaShort } ?: Health.Up
+    }
+
+    private fun reasonOf(isClosed: Boolean): ReasonCode {
+        if (isClosed) return ReasonCode.Reported
+        return ReasonCode.CheckFailed
     }
 
     override fun toString(): String = "Database(${configuration.name}, ${mutableState.value})"
@@ -317,10 +353,34 @@ public class Database internal constructor(
         return Outcome.Success(builder.build())
     }
 
+    private fun elected(key: LockKey, scope: CoroutineScope, options: ElectionOptions): StateFlow<Leadership> {
+        val state = MutableStateFlow(Leadership.Candidate)
+        val election = Election(
+            key = key,
+            locks = locks,
+            telemetry = telemetry,
+            options = options,
+            entropy = resilience.entropy,
+            state = state,
+        )
+        scope.launch { election.run() }
+        return state.asStateFlow()
+    }
+
+    private fun <O : Validatable, B : ValidatingBuilder<O>> builtOf(
+        builder: B,
+        configure: B.() -> Unit,
+    ): Outcome<O, DatabaseFailure> {
+        builder.configure()
+        val report = builder.validate()
+        if (!report.isValid) return Outcome.Failure(DatabaseFailure.Invalid(report))
+        return Outcome.Success(builder.build())
+    }
+
     private fun sessionRefusal(): DatabaseFailure? {
         if (mutableState.value == DatabaseState.Closed) return DatabaseFailure.Closed
-        if (configuration.profile == Profile.Direct) return null
-        return DatabaseFailure.Unsupported(UnsupportedReason.TransactionPooler)
+        val isPooled = configuration.profile == Profile.TransactionPooler
+        return DatabaseFailure.Unsupported(UnsupportedReason.TransactionPooler).takeIf { isPooled }
     }
 
     private fun poolOf(api: PoolApi): ConnectionPool = ConnectionPool(
@@ -354,6 +414,5 @@ public class Database internal constructor(
         private const val REPLICA: String = "replica-"
         private const val UNKNOWN_VERSION: String = "unknown"
         private const val VALIDATION_SECONDS: Int = 5
-        private val DEFAULT_HEARTBEAT: Duration = 5.seconds
     }
 }

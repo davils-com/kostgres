@@ -48,7 +48,7 @@ public value class LockKey(public val value: Long) {
         public fun of(name: String): LockKey {
             val digest = MessageDigest.getInstance(ALGORITHM).digest(name.encodeToByteArray())
             val leading = digest.take(Long.SIZE_BYTES)
-            return LockKey(leading.fold(0L) { key, byte -> (key shl Byte.SIZE_BITS) or (byte.toLong() and BYTE_MASK) })
+            return LockKey(leading.fold(0L) { key, byte -> key shl Byte.SIZE_BITS or (byte.toLong() and BYTE_MASK) })
         }
 
         /**

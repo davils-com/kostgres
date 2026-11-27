@@ -16,34 +16,34 @@
 
 package com.davils.kostgres.core.lock
 
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.StateFlow
-
 /**
- * One process of many competing for the leadership of an election, held as a session lock of PostgreSQL.
+ * Where a process stands in a leader election of [com.davils.kostgres.core.Database.leader].
  *
- * The leader holds the lock on a connection of its own and checks that connection every heartbeat; when the
- * connection is lost, the leadership ends, and another process may already lead before this one noticed. Leadership
- * is therefore a lease of one heartbeat: work that must never overlap fences itself, such as with a transaction lock
- * in the transactions it runs.
- *
- * @property election the name of the election.
- * @property isLeading whether this process leads now.
  * @since 1.0.0
  */
-public class Leadership internal constructor(
-    public val election: String,
-    public val isLeading: StateFlow<Boolean>,
-    private val job: Job,
-) : AutoCloseable {
+public enum class Leadership {
     /**
-     * Leaves the election: a leader releases the lock, and this process never leads again.
+     * The process competes but does not lead: another process holds the lock, or the connection of this process was
+     * lost and it tries again after a backoff.
      *
      * @since 1.0.0
      */
-    override fun close() {
-        job.cancel()
-    }
+    Candidate,
 
-    override fun toString(): String = "Leadership(election=$election, isLeading=${isLeading.value})"
+    /**
+     * The process holds the lock of the election on a connection of its own and leads. It stops leading as soon as a
+     * heartbeat finds that connection broken; until then, a leader that lost its connection without noticing may
+     * still believe it leads for up to one heartbeat plus the socket timeout, so work that must never run twice is
+     * fenced by the database as well.
+     *
+     * @since 1.0.0
+     */
+    Leader,
+
+    /**
+     * The process left the election for good: the scope of the election ended or the database was closed.
+     *
+     * @since 1.0.0
+     */
+    Resigned,
 }

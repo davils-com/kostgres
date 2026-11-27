@@ -42,6 +42,7 @@ public sealed interface DatabaseEvent : Event {
     /**
      * The database reached its primary and checked it.
      *
+     * @property database the name of the database.
      * @property serverVersion the version of PostgreSQL, such as `18.1`.
      * @since 1.0.0
      */
@@ -57,6 +58,7 @@ public sealed interface DatabaseEvent : Event {
     /**
      * The database could not reach or accept its primary.
      *
+     * @property database the name of the database.
      * @property failure why.
      * @since 1.0.0
      */
@@ -73,6 +75,7 @@ public sealed interface DatabaseEvent : Event {
      * A connection was thrown away instead of being returned to its pool, because its session could no longer be
      * trusted, such as after a cancellation or a broken connection.
      *
+     * @property database the name of the database.
      * @property node the node of the connection, `primary` or `replica-1` and so on.
      * @property failure the failure that ended the session, or `null` when it was cancelled.
      * @since 1.0.0
@@ -95,6 +98,7 @@ public sealed interface DatabaseEvent : Event {
     /**
      * The database fetched new credentials, and its pools replace the connections of the old ones.
      *
+     * @property database the name of the database.
      * @property isRefused whether the server had refused the old credentials, rather than them running out.
      * @since 1.0.0
      */
@@ -110,6 +114,7 @@ public sealed interface DatabaseEvent : Event {
     /**
      * A replica started or stopped serving reads.
      *
+     * @property database the name of the database.
      * @property node the replica, `replica-1` and so on.
      * @property isServing whether it serves reads now.
      * @since 1.0.0
@@ -132,7 +137,8 @@ public sealed interface DatabaseEvent : Event {
     /**
      * A leader election of the database gained or lost the leadership.
      *
-     * @property election the name of the election.
+     * @property database the name of the database.
+     * @property election the key of the election.
      * @property isLeading whether this process leads now.
      * @since 1.0.0
      */
@@ -155,6 +161,7 @@ public sealed interface DatabaseEvent : Event {
     /**
      * A transaction took longer than the slow threshold of the telemetry.
      *
+     * @property database the name of the database.
      * @property operation the operation of the transaction, as its options name it.
      * @property duration how long it took.
      * @since 1.0.0
@@ -178,6 +185,7 @@ public sealed interface DatabaseEvent : Event {
     /**
      * The database was closed.
      *
+     * @property database the name of the database.
      * @since 1.0.0
      */
     public class Closed(override val database: String) : DatabaseEvent {
