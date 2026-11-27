@@ -22,7 +22,7 @@ infrastructure, with security and correctness first.
 | `kostgres-kheck` | `com.davils:kostgres-kheck` | Optional logging of the events of Kostgres through kheck |
 | `kostgres-environment` | `com.davils:kostgres-environment` | Optional configuration of a database from the `PG*` variables through the environment of Knot |
 | `kostgres-testing` | `com.davils:kostgres-testing` | Test support for code built on Kostgres: an in-memory certificate authority for TLS and mTLS, transactions without a server, scripted failures and recorded statements; never on a production class path |
-| `kostgres-fixture` | - | The one integration harness of this repository: PostgreSQL, TLS, replication and PgBouncer through Testcontainers, with certificates issued in memory; never published |
+| `kostgres-fixture` | - | The one integration harness of this repository: PostgreSQL, TLS and streaming replication through Testcontainers, with certificates issued in memory; never published |
 | `kostgres-bom` | `com.davils:kostgres-bom` | The bill of materials: one version for every published Kostgres module |
 | `build-logic` | - | One convention plugin per Kreate concern, composed by `kostgres.jvm-library` for a library module, `kostgres.fixture` for the harness, `kostgres.bom` for the BOM and `kostgres.root` for the root project; they hold nothing but `plugins { }` and `kreate { }` |
 
@@ -61,7 +61,7 @@ warnings, javac with `-Xlint:all -Werror`), runs Detekt with type resolution, th
 the main and the test sources, both test suites, Kover verification at 97 % of lines, branches and instructions, the
 API and semver check, the license header check, the changelog check, every Trivy scan, the standards audit and the
 Kreate assurance gate, which blocks on every finding. The gate reads OSV.dev and deps.dev and Trivy downloads its
-database, so `check` needs the network. The integration tests start PostgreSQL and PgBouncer through Testcontainers
+database, so `check` needs the network. The integration tests start PostgreSQL through Testcontainers
 and need a Docker daemon; the pipeline always has one. The build runs on JDK 25;
 `gradle/gradle-daemon-jvm.properties` pins the daemon to it and toolchains are never downloaded.
 

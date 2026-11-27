@@ -52,6 +52,12 @@ Kostgres guarantees:
   and then only escaped through `SafeText`.
 - **No repetition of work that left the process.** A commit whose result is unknown, a statement timeout and a block
   that consumed an input which cannot be replayed are never retried.
+- **The environment never points Kostgres at a file.** `kostgres-environment` reads only variables that hold a value,
+  never `PGPASSFILE`, `PGSERVICEFILE`, `PGSERVICE` or the TLS file variables, accepts `PGSSLMODE` only as
+  `verify-full` or `disable`, and still needs the opt-in in code before a password travels without TLS.
+- **Foreign libraries stay quiet and contained.** Exposed runs without a statement logger and cannot commit, roll back
+  or close the connection it borrows; Flyway reads only the scripts of its source; the outbox stores the class of a
+  failed delivery, never its message.
 - **Tenancy fails closed.** With tenancy on, a role that is a superuser or may bypass row level security is refused
   on every new connection; a transaction without a tenant, or one that joins a transaction of another tenant, fails.
 

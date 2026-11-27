@@ -9,7 +9,171 @@ inside those transactions, [Flyway](https://github.com/flyway/flyway) migrations
 [kontinuity](https://github.com/davils-com/kontinuity), [Konnect](https://github.com/davils-com/konnect),
 [kollect](https://github.com/davils-com/kollect) and [konfetti](https://github.com/davils-com/konfetti), and it is
 built for critical infrastructure: TLS 1.3 is on, nothing is read from the file system and nothing is retried that
-could already have happened.
+could already have happened. It is published under the [Apache License 2.0](LICENSE).
+
+| Module | Artifact | What it holds |
+|---|---|---|
+| `kostgres-core` | `com.davils:kostgres-core` | The database: configuration, the sealed driver path, TLS, credentials, pools, transactions, statements, cursors, COPY, advisory locks, leader election, replicas, tenancy, failures, telemetry, health and drain |
+| `kostgres-exposed` | `com.davils:kostgres-exposed` | Exposed inside the transactions of Kostgres: PostgreSQL columns, a table with a uuidv7 identity, keyset paging and row streams |
+| `kostgres-migration` | `com.davils:kostgres-migration` | Flyway fed from a `MigrationSource`, in memory or from named class path resources |
+| `kostgres-notification` | `com.davils:kostgres-notification` | `NOTIFY` inside a transaction and `LISTEN` as a flow with lag signalling |
+| `kostgres-outbox` | `com.davils:kostgres-outbox` | A transactional outbox with competing relays, dead letters and an inbox for processing a message once |
+| `kostgres-shutdown` | `com.davils:kostgres-shutdown` | The database, relays and notifiers in the orderly shutdown of [Knot](https://github.com/davils-com/knot) |
+| `kostgres-kheck` | `com.davils:kostgres-kheck` | The events of a database as structured logs of [kheck](https://github.com/davils-com/kheck) |
+| `kostgres-environment` | `com.davils:kostgres-environment` | A database described from the `PG*` variables of libpq through the environment of Knot |
+| `kostgres-testing` | `com.davils:kostgres-testing` | Scripted transactions without a server and an in-memory certificate authority for tests |
+| `kostgres-bom` | `com.davils:kostgres-bom` | The bill of materials of every module |
+
+Every module requires JDK 25 and Kotlin 2.4 or newer, and PostgreSQL 18 or newer on the server.
+
+## Installation
+
+Kostgres is published to the Davils repository, not to Maven Central. Declare it for the `com.davils` group only:
+
+```kotlin
+// settings.gradle.kts
+dependencyResolutionManagement {
+    repositories {
+        exclusiveContent {
+            forRepository { maven("https://repo.davils.com/releases") }
+            filter { includeGroupAndSubgroups("com.davils") }
+        }
+        mavenCentral()
+    }
+}
+```
+
+```kotlin
+// build.gradle.kts
+dependencies {
+    implementation(platform("com.davils:kostgres-bom:1.0.0"))
+    implementation("com.davils:kostgres-core")
+    testImplementation("com.davils:kostgres-testing")
+}
+```
+
+## A database
+
+A database is described once and opens its pools lazily. TLS needs a client `TlsContext` of krypt, which also holds
+the trust anchors; Kostgres never reads the trust store of the JDK or a file.
+
+```kotlin
+val database = postgres(scope, Dispatchers.IO) {
+    applicationName = "billing"
+    endpoint {
+        host = "db.internal"
+        database = "billing"
+        failover("db-standby.internal")
+    }
+    tls { context = clientContext }
+    credentials("billing", SecretText.of(password))
+    replicas {
+        replica("db-replica.internal")
+        preference = ReadPreference.ReplicaPreferred
+    }
+}
+```
+
+Every call returns an `Outcome` instead of throwing. A failure is a `DatabaseFailure`, classified as transient,
+uncertain or permanent; a transaction is retried only where its work cannot have happened yet.
+
+```kotlin
+val created = database.transaction(options = { operation = "create-user" }) {
+    val insert = statement("insert into users (email) values (:email) returning id") { text(name = "email", value = email) }
+    single(insert) { row -> row["id", SqlType.Int8] }.bind()
+}
+
+val failure = (created as? Outcome.Failure)?.failure as? DatabaseFailure.Server
+val isTaken = failure?.condition == Condition.UniqueViolation
+```
+
+Reads run on a replica when the options allow it, `rows` streams through a cursor, `copyIn` and `copyOut` move data
+in bulk, `lock` and `tryLock` take advisory locks of the transaction, and `database.sessionLock` and
+`database.leader` hold locks and leaderships across transactions.
+
+## Exposed
+
+```kotlin
+object Users : KostgresTable(Identifier("users")) {
+    val email = citext("email").uniqueIndex()
+    val address = inet("address").nullable()
+}
+
+val exposed = database.exposed()
+exposed.transaction { Users.insert { row -> row[email] = "ada@example.org" } }
+val page = exposed.read { Users.selectAll().page(first = Users.createdAt, second = Users.id) { row -> row[Users.email] } }
+```
+
+Inside a transaction of Kostgres, `exposed.run(this) { }` lets Exposed and Kostgres statements commit together.
+
+## Migrations
+
+```kotlin
+val migrator = database.migrator(
+    inMemory {
+        sql(version = "1", description = "create users") { "create table users (id bigint primary key)" }
+    },
+) { owner = Credentials.Password("billing_owner", SecretText.of(ownerPassword)) }
+
+migrator.migrate()
+```
+
+`classpath(loader, names)` reads exactly the named resources; nothing scans the class path or the file system.
+
+## Notifications
+
+```kotlin
+val notifier = database.notifier(scope)
+notifier.listen(setOf(Identifier("orders"))).getOrNull()?.collect { notification -> println(notification) }
+database.transaction { notify(Identifier("orders"), "created").bind() }
+```
+
+## Outbox
+
+```kotlin
+val outbox = database.outbox()
+outbox.migrator(grantee = Identifier("billing")) { owner = schemaOwner }.migrate()
+
+database.transaction {
+    outbox.enqueue(this, OutboxMessage(topic = "orders", key = orderId, payload = body)).bind()
+}
+
+val relay = outbox.relay(scope) { delivery -> broker.send(delivery.message.topic, delivery.message.payload) }
+
+val inbox = outbox.inbox("shipping")
+database.transaction { if (inbox.once(this, delivery.id).bind()) ship(delivery) }
+```
+
+Messages of one topic and key are published in the order their transactions committed, at least once; a message the
+relay gave up on becomes a dead letter that `requeue` puts back.
+
+## Shutdown, logs and the environment
+
+```kotlin
+val shutdown = shutdown(scope) {
+    relay(relay)
+    notifier(notifier)
+    postgres(database)
+}
+
+bus.logDatabaseEvents(logging.logger("kostgres"))
+
+val fromEnvironment = postgres(scope, Dispatchers.IO) {
+    applicationName = "billing"
+    fromEnvironment(Environment.SYSTEM, configureTls = { context = clientContext })
+}
+```
+
+## Tests
+
+```kotlin
+val transactions = ScriptedTransactions {
+    on("select email from users where id = :id") { rows(mapOf("email" to "ada@example.org")) }
+}
+val repository = UserRepository(transactions)
+repository.emailOf(1) shouldBe "ada@example.org"
+transactions.statements.single().values shouldBe listOf(1L)
+```
 
 ## License
 
