@@ -120,14 +120,23 @@ class EdgesTest : FunSpec({
                     }
                 }) { database -> database.transaction {} shouldBe Outcome.Failure(DatabaseFailure.NoTenant) }
             }
-            scripted(this, configure = {
-                tenancy {
-                    mode = TenancyMode.Schema
-                    resolver = TenantResolver { "Acme" }
+            val unschemable = listOf(
+                "Acme" to "tenant_",
+                "public" to "",
+                "pg_catalog" to "",
+                "information_schema" to "",
+            )
+            unschemable.forEach { (tenant, prefix) ->
+                scripted(this, configure = {
+                    tenancy {
+                        mode = TenancyMode.Schema
+                        schemaPrefix = prefix
+                        resolver = TenantResolver { tenant }
+                    }
+                }) { database ->
+                    database.transaction {} shouldBe
+                        Outcome.Failure(DatabaseFailure.Unsupported(UnsupportedReason.TenantSchema))
                 }
-            }) { database ->
-                database.transaction {} shouldBe
-                    Outcome.Failure(DatabaseFailure.Unsupported(UnsupportedReason.TenantSchema))
             }
         }
     }

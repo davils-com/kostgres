@@ -55,8 +55,8 @@ public class TenancyBuilder internal constructor() : ValidatingBuilder<TenancyCo
 
     /**
      * What the schema of a tenant starts with for [TenancyMode.Schema]: empty or lower-case letters, digits and
-     * underscores starting with a letter or an underscore; `tenant_` by default, so the tenant `acme` searches
-     * `tenant_acme`.
+     * underscores starting with a letter or an underscore, but not with `pg_`; `tenant_` by default, so the tenant
+     * `acme` searches `tenant_acme`.
      *
      * @since 1.0.0
      */

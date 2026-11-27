@@ -42,6 +42,7 @@ internal class Handshake(private val isRoleRestricted: Boolean, private val isWr
         val checks = listOf(
             UnsupportedReason.ServerVersion to (facts.versionNumber < MINIMUM_VERSION),
             UnsupportedReason.ServerEncoding to (facts.encoding != UTF8),
+            UnsupportedReason.NonStandardStrings to !facts.isStandardStrings,
             UnsupportedReason.PrivilegedRole to (isRoleRestricted && facts.isPrivileged),
             UnsupportedReason.ReadOnlyPrimary to (isWritable && facts.isReadOnly),
         )
@@ -55,6 +56,7 @@ internal class Handshake(private val isRoleRestricted: Boolean, private val isWr
             ServerFacts(
                 versionNumber = rows.getString(VERSION).toIntOrNull() ?: 0,
                 encoding = rows.getString(ENCODING).orEmpty(),
+                isStandardStrings = rows.getBoolean(STANDARD_STRINGS),
                 isPrivileged = rows.getBoolean(PRIVILEGED),
                 isReadOnly = rows.getBoolean(READ_ONLY),
                 isInRecovery = rows.getBoolean(RECOVERY),
@@ -63,16 +65,21 @@ internal class Handshake(private val isRoleRestricted: Boolean, private val isWr
     }
 
     companion object {
-        const val QUESTION: String = "select current_setting('server_version_num') as version, " +
-            "current_setting('server_encoding') as encoding, " +
-            "coalesce((select rolsuper or rolbypassrls from pg_roles where rolname = current_user), true) " +
-            "as privileged, " +
-            "current_setting('default_transaction_read_only') = 'on' as read_only, " +
-            "pg_is_in_recovery() as recovery"
+        const val QUESTION: String = "select pg_catalog.current_setting('server_version_num') as version, " +
+            "pg_catalog.current_setting('server_encoding') as encoding, " +
+            "pg_catalog.current_setting('standard_conforming_strings') operator(pg_catalog.=) 'on' " +
+            "as standard_strings, " +
+            "exists (select from pg_catalog.pg_roles as candidate " +
+            "where (candidate.rolsuper or candidate.rolbypassrls) " +
+            "and (pg_catalog.pg_has_role(current_user, candidate.oid, 'SET') " +
+            "or pg_catalog.pg_has_role(session_user, candidate.oid, 'SET'))) as privileged, " +
+            "pg_catalog.current_setting('default_transaction_read_only') operator(pg_catalog.=) 'on' as read_only, " +
+            "pg_catalog.pg_is_in_recovery() as recovery"
         const val MINIMUM_VERSION: Int = 180_000
         private const val UTF8: String = "UTF8"
         private const val VERSION: String = "version"
         private const val ENCODING: String = "encoding"
+        private const val STANDARD_STRINGS: String = "standard_strings"
         private const val PRIVILEGED: String = "privileged"
         private const val READ_ONLY: String = "read_only"
         private const val RECOVERY: String = "recovery"

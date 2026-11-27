@@ -19,6 +19,7 @@ package com.davils.kostgres.core.internal.connector
 internal class ServerFacts(
     val versionNumber: Int,
     val encoding: String,
+    val isStandardStrings: Boolean,
     val isPrivileged: Boolean,
     val isReadOnly: Boolean,
     val isInRecovery: Boolean,

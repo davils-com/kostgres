@@ -84,7 +84,7 @@ internal class JdbcSession(private val connection: Connection, private val evict
     }
 
     private companion object {
-        private const val SETTING: String = "set_config(?, ?, true)"
+        private const val SETTING: String = "pg_catalog.set_config(?, ?, true)"
         private val DIRECT: Executor = Executor { command -> command.run() }
     }
 }

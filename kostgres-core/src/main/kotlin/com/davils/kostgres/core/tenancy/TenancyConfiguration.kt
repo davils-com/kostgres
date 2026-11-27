@@ -48,8 +48,8 @@ public class TenancyConfiguration internal constructor(builder: TenancyBuilder) 
 
     /**
      * What the schema of a tenant starts with for [TenancyMode.Schema]: empty or lower-case letters, digits and
-     * underscores starting with a letter or an underscore; `tenant_` by default, so the tenant `acme` searches
-     * `tenant_acme`.
+     * underscores starting with a letter or an underscore, but not with `pg_`; `tenant_` by default, so the tenant
+     * `acme` searches `tenant_acme`.
      *
      * @since 1.0.0
      */
@@ -84,7 +84,7 @@ public class TenancyConfiguration internal constructor(builder: TenancyBuilder) 
             fail(::setting, "must be two identifiers separated by a dot", ViolationCodes.INVALID_NAME)
         }
         if (isPrefix(schemaPrefix)) return
-        fail(::schemaPrefix, "must be empty or start an identifier", ViolationCodes.INVALID_NAME)
+        fail(::schemaPrefix, "must be empty or start an identifier outside pg_", ViolationCodes.INVALID_NAME)
     }
 
     override fun toString(): String = "TenancyConfiguration(mode=$mode, setting=$setting, " +
@@ -92,12 +92,16 @@ public class TenancyConfiguration internal constructor(builder: TenancyBuilder) 
 
     private companion object {
         private const val SEPARATOR: Char = '.'
+        private const val SYSTEM_PREFIX: String = "pg_"
 
         private fun isSetting(name: String): Boolean {
             val parts = name.split(SEPARATOR)
             return parts.size == 2 && parts.all { part -> Identifier.parseOrNull(part) != null }
         }
 
-        private fun isPrefix(prefix: String): Boolean = prefix.isEmpty() || Identifier.parseOrNull(prefix) != null
+        private fun isPrefix(prefix: String): Boolean {
+            val isIdentifier = prefix.isEmpty() || Identifier.parseOrNull(prefix) != null
+            return isIdentifier && !prefix.startsWith(SYSTEM_PREFIX)
+        }
     }
 }

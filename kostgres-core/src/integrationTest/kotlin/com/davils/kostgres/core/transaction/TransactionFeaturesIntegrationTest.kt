@@ -22,6 +22,7 @@ import com.davils.kostgres.core.copy.CopyFormat
 import com.davils.kostgres.core.copy.CopyStatement
 import com.davils.kostgres.core.failure.Condition
 import com.davils.kostgres.core.failure.DatabaseFailure
+import com.davils.kostgres.core.failure.UnsupportedReason
 import com.davils.kostgres.core.lock.LockKey
 import com.davils.kostgres.core.lock.LockMode
 import com.davils.kostgres.core.name.Identifier
@@ -214,6 +215,7 @@ class TransactionFeaturesIntegrationTest : FunSpec({
 
     test("sets the tenant of a transaction for row and schema tenancy") {
         val name = server.createDatabase()
+        server.execute("create schema tenant_acme", database = name)
         val row = TestDatabases.secured(this, server, name) {
             tenancy {
                 mode = TenancyMode.Row
@@ -224,6 +226,12 @@ class TransactionFeaturesIntegrationTest : FunSpec({
             tenancy {
                 mode = TenancyMode.Schema
                 resolver = TenantResolver { "acme" }
+            }
+        }
+        val missing = TestDatabases.secured(this, server, name) {
+            tenancy {
+                mode = TenancyMode.Schema
+                resolver = TenantResolver { "nobody" }
             }
         }
         val anonymous = TestDatabases.secured(this, server, name) {
@@ -243,10 +251,13 @@ class TransactionFeaturesIntegrationTest : FunSpec({
                 single(statement("select current_setting('search_path') as p")) { found -> found["p", SqlType.Text] }
                     .bind()
             } shouldBe Outcome.Success(""""tenant_acme", "public"""")
+            missing.read { "never" } shouldBe
+                Outcome.Failure(DatabaseFailure.Unsupported(UnsupportedReason.TenantSchema))
             anonymous.read { "never" } shouldBe Outcome.Failure(DatabaseFailure.NoTenant)
         } finally {
             row.close()
             schema.close()
+            missing.close()
             anonymous.close()
             server.dropDatabase(name)
         }

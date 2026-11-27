@@ -69,6 +69,7 @@ class ConfigurationRulesTest : FunSpec({
                 violations { tenancy { this.setting = setting } } shouldContain ViolationCodes.INVALID_NAME.value
             }
             violations { tenancy { schemaPrefix = "1tenant_" } } shouldContain ViolationCodes.INVALID_NAME.value
+            violations { tenancy { schemaPrefix = "pg_tenant_" } } shouldContain ViolationCodes.INVALID_NAME.value
             val schema = configured { tenancy { mode = TenancyMode.Schema } }.tenancy
             schema.isEnabled shouldBe true
             schema.toString() shouldContain "mode=Schema"

@@ -16,17 +16,25 @@
 
 package com.davils.kostgres.core.internal.session
 
+import com.davils.kostgres.core.name.Identifier
 import com.davils.kostgres.core.transaction.Isolation
 
-internal class SessionBegin(val isolation: Isolation, val isReadOnly: Boolean, val settings: Map<String, String>) {
+internal class SessionBegin(
+    val isolation: Isolation,
+    val isReadOnly: Boolean,
+    val settings: Map<String, String>,
+    val schema: Identifier? = null,
+) {
     val sql: String
         get() {
             val transaction = "set transaction isolation level ${isolation.sql} ${accessOf(isReadOnly)}"
-            if (settings.isEmpty()) return transaction
-            return "$transaction; select " + settings.keys.joinToString { SETTING }
+            val selected = settings.keys.map { SETTING } + listOfNotNull(schema?.let { EXISTING })
+            if (selected.isEmpty()) return transaction
+            return "$transaction; select " + selected.joinToString()
         }
 
-    val parameters: List<String> get() = settings.flatMap { (name, value) -> listOf(name, value) }
+    val parameters: List<String>
+        get() = settings.flatMap { (name, value) -> listOf(name, value) } + listOfNotNull(schema?.quoted)
 
     private fun accessOf(isReadOnly: Boolean): String {
         if (isReadOnly) return READ_ONLY
@@ -36,6 +44,7 @@ internal class SessionBegin(val isolation: Isolation, val isReadOnly: Boolean, v
     private companion object {
         private const val READ_ONLY: String = "read only"
         private const val READ_WRITE: String = "read write"
-        private const val SETTING: String = "set_config(?, ?, true)"
+        private const val SETTING: String = "pg_catalog.set_config(?, ?, true)"
+        private const val EXISTING: String = "?::pg_catalog.regnamespace"
     }
 }

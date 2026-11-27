@@ -719,6 +719,7 @@ public final class com/davils/kostgres/core/failure/TimeoutKind : java/lang/Enum
 public final class com/davils/kostgres/core/failure/UnsupportedReason : java/lang/Enum {
 	public static final field NoClientCertificate Lcom/davils/kostgres/core/failure/UnsupportedReason;
 	public static final field NoConnection Lcom/davils/kostgres/core/failure/UnsupportedReason;
+	public static final field NonStandardStrings Lcom/davils/kostgres/core/failure/UnsupportedReason;
 	public static final field PayloadTooLarge Lcom/davils/kostgres/core/failure/UnsupportedReason;
 	public static final field PrivilegedRole Lcom/davils/kostgres/core/failure/UnsupportedReason;
 	public static final field ReadOnlyPrimary Lcom/davils/kostgres/core/failure/UnsupportedReason;

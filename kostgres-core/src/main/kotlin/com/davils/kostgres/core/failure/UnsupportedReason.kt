@@ -37,8 +37,16 @@ public enum class UnsupportedReason {
     ServerEncoding,
 
     /**
-     * Tenancy is on, but the role is a superuser or bypasses row level security, so the tenants would not be kept
-     * apart.
+     * The server reads a backslash in a string literal as an escape, because `standard_conforming_strings` is off for
+     * the role or the database, so Kostgres could no longer tell a literal from a parameter in the text of a statement.
+     *
+     * @since 1.0.0
+     */
+    NonStandardStrings,
+
+    /**
+     * Tenancy is on, but the role is a superuser or bypasses row level security, or may switch to such a role with
+     * `SET ROLE`, so the tenants would not be kept apart.
      *
      * @since 1.0.0
      */

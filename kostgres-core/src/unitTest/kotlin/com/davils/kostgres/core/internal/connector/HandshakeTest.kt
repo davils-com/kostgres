@@ -26,12 +26,14 @@ private const val UTF8: String = "UTF8"
 private fun factsOf(
     versionNumber: Int = SUPPORTED,
     encoding: String = UTF8,
+    isStandardStrings: Boolean = true,
     isPrivileged: Boolean = false,
     isReadOnly: Boolean = false,
     isInRecovery: Boolean = false,
 ): ServerFacts = ServerFacts(
     versionNumber = versionNumber,
     encoding = encoding,
+    isStandardStrings = isStandardStrings,
     isPrivileged = isPrivileged,
     isReadOnly = isReadOnly,
     isInRecovery = isInRecovery,
@@ -53,6 +55,12 @@ class HandshakeTest : FunSpec({
     context("the encoding") {
         test("refuses a database that does not store UTF-8") {
             primary.refusalOf(factsOf(encoding = "LATIN1")) shouldBe UnsupportedReason.ServerEncoding
+        }
+    }
+
+    context("string literals") {
+        test("are refused when a backslash in them is an escape") {
+            primary.refusalOf(factsOf(isStandardStrings = false)) shouldBe UnsupportedReason.NonStandardStrings
         }
     }
 

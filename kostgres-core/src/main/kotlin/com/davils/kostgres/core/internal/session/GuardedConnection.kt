@@ -29,9 +29,12 @@ internal class GuardedConnection private constructor(private val connection: Con
         check(
             isAllowed(method, given),
         ) { "A module of Kostgres may not call ${method.name} on the connection of a transaction" }
-        if (method.name == UNWRAP || method.name == IS_WRAPPER_FOR) return wrapped(proxy, method, given)
+        if (GuardedChild.isWrapping(method)) {
+            return GuardedChild.wrapped(proxy = proxy, method = method, arguments = given, own = Connection::class.java)
+        }
         try {
-            return method.invoke(connection, *given)
+            val value = method.invoke(connection, *given)
+            return GuardedChild.guarded(value = value, declared = method.returnType, guard = proxy as Connection)
         } catch (thrown: InvocationTargetException) {
             throw thrown.targetException
         }
@@ -42,17 +45,8 @@ internal class GuardedConnection private constructor(private val connection: Con
         return method.name !in FORBIDDEN || isSavepointRollback
     }
 
-    private fun wrapped(proxy: Any, method: Method, arguments: Array<out Any?>): Any {
-        val isConnection = arguments.firstOrNull() == Connection::class.java
-        if (method.name == IS_WRAPPER_FOR) return isConnection
-        check(isConnection) { "A module of Kostgres may not unwrap the connection of a transaction" }
-        return proxy
-    }
-
     companion object {
         private const val ROLLBACK: String = "rollback"
-        private const val UNWRAP: String = "unwrap"
-        private const val IS_WRAPPER_FOR: String = "isWrapperFor"
 
         private val FORBIDDEN: Set<String> = setOf(
             "commit",

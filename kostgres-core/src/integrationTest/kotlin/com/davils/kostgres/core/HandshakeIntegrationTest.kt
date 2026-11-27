@@ -47,6 +47,38 @@ class HandshakeIntegrationTest : FunSpec({
         }
     }
 
+    test("refuses a role that may switch to a role that bypasses row level security") {
+        val name = server.createDatabase()
+        val escalator = "kostgres_escalator_$name"
+        server.execute("create role $escalator login password '${Roles.PASSWORD}' nosuperuser nobypassrls")
+        server.execute("grant ${Roles.PRIVILEGED} to $escalator with inherit false, set true")
+        server.execute("grant connect on database $name to $escalator")
+        val database = TestDatabases.secured(this, server, name) {
+            credentials(escalator, SecretText.of(Roles.PASSWORD))
+            tenancy { mode = TenancyMode.Schema }
+        }
+        try {
+            database.connect() shouldBe refusedRole
+        } finally {
+            database.close()
+            server.dropDatabase(name)
+            server.execute("drop role $escalator")
+        }
+    }
+
+    test("refuses a server that reads backslashes in string literals as escapes") {
+        val name = server.createDatabase()
+        server.execute("alter database $name set standard_conforming_strings = off")
+        val database = TestDatabases.secured(this, server, name)
+        try {
+            val refused = DatabaseFailure.Unsupported(UnsupportedReason.NonStandardStrings)
+            database.connect() shouldBe Outcome.Failure(refused)
+        } finally {
+            database.close()
+            server.dropDatabase(name)
+        }
+    }
+
     test("refuses a primary that starts every transaction read-only") {
         val name = server.createDatabase()
         server.execute("alter database $name set default_transaction_read_only = on")

@@ -32,15 +32,16 @@ public enum class TenancyMode {
     /**
      * Every transaction sets the tenant of its caller as a setting that row level security policies of the
      * application read, such as `current_setting('kostgres.tenant')`. A role that is a superuser or bypasses row level
-     * security is refused on every new connection.
+     * security, or that may switch to such a role with `SET ROLE`, is refused on every new connection.
      *
      * @since 1.0.0
      */
     Row,
 
     /**
-     * Every transaction searches the schema of the tenant of its caller first, then the shared schemas. A role that is
-     * a superuser or bypasses row level security is refused on every new connection, as with tenancy by rows.
+     * Every transaction searches the schema of the tenant of its caller first, then the shared schemas, and fails if
+     * that schema does not exist. A role that is a superuser or bypasses row level security, or that may switch to such
+     * a role with `SET ROLE`, is refused on every new connection, as with tenancy by rows.
      *
      * @since 1.0.0
      */

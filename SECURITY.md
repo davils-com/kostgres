@@ -58,8 +58,10 @@ Kostgres guarantees:
 - **Foreign libraries stay quiet and contained.** Exposed runs without a statement logger and cannot commit, roll back
   or close the connection it borrows; Flyway reads only the scripts of its source; the outbox stores the class of a
   failed delivery, never its message.
-- **Tenancy fails closed.** With tenancy on, a role that is a superuser or may bypass row level security is refused
-  on every new connection; a transaction without a tenant, or one that joins a transaction of another tenant, fails.
+- **Tenancy fails closed.** With tenancy on, a role that is a superuser or may bypass row level security, or that may
+  switch to such a role with `SET ROLE`, is refused on every new connection; so is a server that reads backslashes in
+  string literals as escapes. A transaction without a tenant, one whose schema does not exist, or one that joins a
+  transaction of another tenant, fails.
 
 ## Scope
 
@@ -96,7 +98,8 @@ The following are **not** vulnerabilities in Kostgres:
   reveals the `SecretText` for the moment the driver opens a connection and keeps no copy, but the driver and the
   garbage collector decide how long that string lives.
 - **Row tenancy relies on the policies of the application.** Kostgres sets the tenant for every transaction and
-  refuses roles that bypass row level security; whether a table is protected is decided by its policies.
+  refuses roles that bypass row level security; whether a table is protected is decided by its policies, and a table
+  that the role of the database owns is exempt from them unless it forces row level security.
 
 ## Verifying a Release
 

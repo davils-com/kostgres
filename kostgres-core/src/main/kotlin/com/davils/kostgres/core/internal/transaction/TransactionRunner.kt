@@ -204,10 +204,11 @@ internal class TransactionRunner(
                 isolation = options.isolation,
                 isReadOnly = options.isReadOnly,
                 settings = limits.settings + plan.scope.settings,
+                schema = plan.scope.schema,
             )
             return when (val begun = calls.call(Phase.Execute) { session -> session.begin(begin) }) {
                 is Outcome.Success -> executed(block)
-                is Outcome.Failure -> abandoned(begun.failure)
+                is Outcome.Failure -> abandoned(Tenancy.failureOf(scope = plan.scope, failure = begun.failure))
             }
         }
 
