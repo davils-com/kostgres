@@ -55,6 +55,16 @@ public interface Transaction {
     public val tenant: String?
 
     /**
+     * The value of a successful call, or the end of the transaction: a failed call fails the whole transaction,
+     * which is then rolled back and returns that failure. It lets a block read its results as values, such as
+     * `val id = single(find) { row -> row["id", SqlType.Int8] }.bind()`.
+     *
+     * @return the value of the call.
+     * @since 1.0.0
+     */
+    public fun <T> Outcome<T, DatabaseFailure>.bind(): T
+
+    /**
      * Runs [statement] and counts the rows it changed.
      *
      * @param statement the statement.

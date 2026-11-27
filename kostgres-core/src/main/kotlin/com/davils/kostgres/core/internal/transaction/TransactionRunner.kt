@@ -205,7 +205,12 @@ internal class TransactionRunner(
             )
             var isSettled = false
             try {
-                val value = withContext(AmbientTransaction(transaction, this@TransactionRunner)) { transaction.block() }
+                val value = try {
+                    withContext(AmbientTransaction(transaction, this@TransactionRunner)) { transaction.block() }
+                } catch (abort: Abort) {
+                    state.fail(abort.failure)
+                    null
+                }
                 val outcome = finished(value)
                 isSettled = true
                 return outcome
@@ -214,8 +219,9 @@ internal class TransactionRunner(
             }
         }
 
-        private suspend fun <T> finished(value: T): Outcome<Commit<T>, DatabaseFailure> {
-            val failure = state.failure ?: return committed(value)
+        @Suppress("UNCHECKED_CAST")
+        private suspend fun <T> finished(value: T?): Outcome<Commit<T>, DatabaseFailure> {
+            val failure = state.failure ?: return committed(value as T)
             return abandoned(failure)
         }
 

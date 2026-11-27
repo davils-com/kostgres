@@ -69,6 +69,11 @@ internal class RunningTransaction(
     var lockTimeout: Duration = lockTimeout
         private set
 
+    override fun <T> Outcome<T, DatabaseFailure>.bind(): T = when (this) {
+        is Outcome.Success -> value
+        is Outcome.Failure -> throw Abort(failure)
+    }
+
     override suspend fun execute(statement: Statement): Outcome<Long, DatabaseFailure> =
         traced(statement.kind) { session -> session.run { connection -> Executions.execute(connection, statement) } }
 
