@@ -104,13 +104,16 @@ class DriverPropertiesTest : FunSpec({
     }
 
     context("the transaction pooler profile") {
-        test("turns the statement cache off") {
+        test("prepares and caches no statement on the server") {
             val pooled = configured {
                 profile = Profile.TransactionPooler
                 connection { prepareThreshold = 0 }
             }
 
-            DriverProperties.of(pooled)["preparedStatementCacheQueries"] shouldBe "0"
+            val properties = DriverProperties.of(pooled)
+
+            properties["preparedStatementCacheQueries"] shouldBe "0"
+            properties["prepareThreshold"] shouldBe "0"
         }
     }
 })

@@ -35,6 +35,7 @@ import com.davils.kostgres.core.transaction.TransactionDefaults
 import kotlin.time.Duration
 
 private const val MAX_NAME_LENGTH: Int = 64
+private const val NO_ENDPOINT: String = "none"
 
 /**
  * A database as [DatabaseBuilder] describes it.
@@ -165,18 +166,32 @@ public class DatabaseConfiguration internal constructor(builder: DatabaseBuilder
             shorter(transactions::statementTimeout, transactions.statementTimeout, connection::socketTimeout)
         }
         secured()
-        if (profile == Profile.Direct || connection.prepareThreshold == 0) return
-        within(::connection) {
+        if (profile == Profile.TransactionPooler) pooled()
+    }
+
+    private fun ValidationScope.pooled() {
+        if (connection.prepareThreshold != 0) {
+            within(::connection) {
+                fail(
+                    connection::prepareThreshold,
+                    "must be 0 behind a pooler in transaction mode",
+                    ViolationCodes.PROFILE_CONFLICT,
+                )
+            }
+        }
+        val endpoint = declaredEndpoint ?: return
+        if (endpoint.schema == null) return
+        within(::endpoint) {
             fail(
-                connection::prepareThreshold,
-                "must be 0 behind a pooler in transaction mode",
+                endpoint::schema,
+                "is a setting of the session, which a pooler in transaction mode does not keep",
                 ViolationCodes.PROFILE_CONFLICT,
             )
         }
     }
 
     override fun toString(): String =
-        "DatabaseConfiguration(name=$name, applicationName=$applicationName, endpoint=$declaredEndpoint, tls=$tls)"
+        "DatabaseConfiguration(name=$name, applicationName=$applicationName, endpoint=${declaredEndpoint ?: NO_ENDPOINT}, tls=$tls)"
 
     private fun ValidationScope.secured() {
         if (!isTlsDeclared) {

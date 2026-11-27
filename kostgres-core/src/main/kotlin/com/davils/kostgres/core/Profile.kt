@@ -31,9 +31,10 @@ public enum class Profile {
 
     /**
      * The connections reach a pooler in transaction mode, such as PgBouncer, which hands every transaction to any
-     * server connection. Kostgres then keeps no state beyond a transaction: it prepares no statement on the server,
-     * sets every setting for the transaction only, and refuses session locks, leader elections and `LISTEN` with
-     * `Unsupported`.
+     * server connection. Kostgres then keeps no state beyond a transaction: it prepares no statement on the server and
+     * caches none, sets every setting for the transaction only, and refuses session locks, leader elections and
+     * `LISTEN` with `Unsupported`. The validation reports a prepare threshold other than 0 and a schema of the
+     * endpoint, which would be a setting of the session.
      *
      * @since 1.0.0
      */

@@ -40,7 +40,7 @@ internal object DriverProperties {
     const val VERIFY_FULL: String = "verify-full"
     const val REQUIRE: String = "require"
     const val DISABLED: String = "disable"
-    const val UNLIMITED: String = "0"
+    const val NONE: String = "0"
 
     private const val CONNECT_TIMEOUT: String = "connectTimeout"
     private const val LOGIN_TIMEOUT: String = "loginTimeout"
@@ -105,7 +105,7 @@ internal object DriverProperties {
             CANCEL_SIGNAL_TIMEOUT to secondsOf(connection.cancelTimeout),
             TCP_KEEP_ALIVE to connection.isKeepAlive.toString(),
             TCP_NO_DELAY to connection.isTcpNoDelay.toString(),
-            PREPARE_THRESHOLD to connection.prepareThreshold.toString(),
+            PREPARE_THRESHOLD to prepareThresholdOf(connection, profile),
             STATEMENT_CACHE_QUERIES to statementCacheOf(connection, profile),
             REWRITE_BATCHED_INSERTS to connection.isBatchRewritten.toString(),
             DEFAULT_ROW_FETCH_SIZE to connection.fetchSize.toString(),
@@ -113,8 +113,13 @@ internal object DriverProperties {
         return tuned + buffer.orEmpty()
     }
 
+    private fun prepareThresholdOf(connection: ConnectionConfiguration, profile: Profile): String {
+        if (profile == Profile.TransactionPooler) return NONE
+        return connection.prepareThreshold.toString()
+    }
+
     private fun statementCacheOf(connection: ConnectionConfiguration, profile: Profile): String {
-        if (profile == Profile.TransactionPooler) return UNLIMITED
+        if (profile == Profile.TransactionPooler) return NONE
         return connection.statementCacheSize.toString()
     }
 
