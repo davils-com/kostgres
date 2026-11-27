@@ -16,7 +16,9 @@
 
 package com.davils.kostgres.core.internal.pool
 
+import com.davils.kore.core.failure.contained
 import com.davils.kostgres.core.internal.connector.ConnectFailure
+import com.davils.kostgres.core.internal.driver.DriverFailure
 import com.davils.kostgres.core.internal.driver.DriverOutcome
 import com.davils.kostgres.core.internal.driver.JdbcFailures
 import com.davils.kostgres.core.internal.session.JdbcSession
@@ -30,11 +32,17 @@ internal class JdbcPool(settings: HikariConfig, override val failures: StateFlow
     @Suppress("MissingUseCall")
     private val pool = lazy { HikariDataSource(settings) }
 
-    override fun borrow(): DriverOutcome<SessionApi> = try {
-        val source = pool.value
-        DriverOutcome.Done(JdbcSession(connection = source.connection, evict = source::evictConnection))
-    } catch (refused: SQLException) {
-        DriverOutcome.Failed(JdbcFailures.ofBorrow(refused))
+    override fun borrow(): DriverOutcome<SessionApi> {
+        val borrowed = contained {
+            val source = pool.value
+            JdbcSession(connection = source.connection, evict = source::evictConnection)
+        }
+        return borrowed.fold(onSuccess = { session -> DriverOutcome.Done(session) }, onFailure = ::refusalOf)
+    }
+
+    private fun refusalOf(failure: Throwable): DriverOutcome<SessionApi> {
+        if (failure is SQLException) return DriverOutcome.Failed(JdbcFailures.ofBorrow(failure))
+        return DriverOutcome.Failed(DriverFailure.Broken(failure.message))
     }
 
     override fun retire() {

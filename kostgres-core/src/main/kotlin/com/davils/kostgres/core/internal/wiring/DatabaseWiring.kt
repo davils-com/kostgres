@@ -28,10 +28,15 @@ import com.davils.kostgres.core.internal.driver.DriverProperties
 import com.davils.kostgres.core.internal.pool.HikariSettings
 import com.davils.kostgres.core.internal.pool.JdbcPool
 import com.davils.kostgres.core.internal.pool.PoolApi
+import com.davils.kostgres.core.internal.pool.PoolScheduler
 import com.davils.kostgres.core.tenancy.TenancyMode
 
 internal object DatabaseWiring {
-    fun seams(configuration: DatabaseConfiguration, credentials: CredentialsCache): DatabaseSeams {
+    fun seams(
+        configuration: DatabaseConfiguration,
+        credentials: CredentialsCache,
+        scheduler: PoolScheduler,
+    ): DatabaseSeams {
         HikariSettings.requireNoConfigurationFile()
         val isRoleRestricted = configuration.tenancy.mode != TenancyMode.Disabled
         val handshake = Handshake(isRoleRestricted = isRoleRestricted, isWritable = true)
@@ -44,6 +49,7 @@ internal object DatabaseWiring {
                 configuration = configuration,
                 connector = replica,
                 credentials = credentials,
+                scheduler = scheduler,
             )
         }
         return DatabaseSeams(
@@ -52,6 +58,7 @@ internal object DatabaseWiring {
                 configuration = configuration,
                 connector = primary,
                 credentials = credentials,
+                scheduler = scheduler,
             ),
             replicas = replicas,
             handshake = handshake,
@@ -77,8 +84,15 @@ internal object DatabaseWiring {
         configuration: DatabaseConfiguration,
         connector: JdbcConnector,
         credentials: CredentialsCache,
+        scheduler: PoolScheduler,
     ): PoolApi {
         val source = SealedDataSource(connector, credentials)
-        return JdbcPool(HikariSettings.of(name, configuration.pool, source), source.failures)
+        val settings = HikariSettings.of(
+            name = name,
+            configuration = configuration.pool,
+            source = source,
+            scheduler = scheduler,
+        )
+        return JdbcPool(settings, source.failures)
     }
 }

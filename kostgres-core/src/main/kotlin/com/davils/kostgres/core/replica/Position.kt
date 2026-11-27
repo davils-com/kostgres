@@ -47,6 +47,15 @@ public value class Position(public val value: Long) : Comparable<Position> {
      */
     public companion object {
         /**
+         * The position of a commit whose position the primary could not tell, the highest position there is. No
+         * replica has replayed it, so a read after it goes to the primary, or fails with
+         * [com.davils.kostgres.core.failure.DatabaseFailure.NoReplica] when it must read from a replica.
+         *
+         * @since 1.0.0
+         */
+        public val UNKNOWN: Position = Position(-1L)
+
+        /**
          * Reads [text] as a position: two parts of one to eight hexadecimal digits, separated by a slash.
          *
          * @param text the text to read.

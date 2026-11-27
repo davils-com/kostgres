@@ -234,13 +234,14 @@ internal class TransactionRunner(
         private suspend fun positionOf(): Position? {
             if (options.isReadOnly || !options.isPositionTracked) return null
             val head = calls.settle(Phase.Execute) { session -> session.run(::headOf) }
-            return (head as? Outcome.Success)?.value
+            val known = (head as? Outcome.Success)?.value
+            return known ?: Position.UNKNOWN
         }
 
         private fun headOf(connection: Connection): Position? = connection.createStatement().use { statement ->
             statement.executeQuery(HEAD).use { rows ->
-                if (!rows.next()) return@use null
-                rows.getString(1)?.let(Position::parseOrNull)
+                val head = rows.takeIf { found -> found.next() }?.getString(1)
+                head?.let(Position::parseOrNull)
             }
         }
 

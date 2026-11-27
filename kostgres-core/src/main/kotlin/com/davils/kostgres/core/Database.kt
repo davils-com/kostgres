@@ -36,6 +36,7 @@ import com.davils.kostgres.core.internal.node.ReplicaMonitor
 import com.davils.kostgres.core.internal.node.Router
 import com.davils.kostgres.core.internal.pool.ConnectionPool
 import com.davils.kostgres.core.internal.pool.PoolApi
+import com.davils.kostgres.core.internal.pool.PoolScheduler
 import com.davils.kostgres.core.internal.resilience.Guard
 import com.davils.kostgres.core.internal.telemetry.Telemetry
 import com.davils.kostgres.core.internal.tenancy.Tenancy
@@ -81,7 +82,7 @@ public class Database internal constructor(
     public val configuration: DatabaseConfiguration,
     parent: CoroutineScope,
     private val dispatcher: CoroutineDispatcher,
-    seamsOf: (CredentialsCache) -> DatabaseSeams,
+    seamsOf: (CredentialsCache, PoolScheduler) -> DatabaseSeams,
 ) : Transactions,
     HealthIndicator,
     AutoCloseable {
@@ -104,7 +105,8 @@ public class Database internal constructor(
         clock = configuration.telemetry.clock,
         onRotated = ::rotated,
     )
-    private val seams: DatabaseSeams = seamsOf(credentials)
+    private val scheduler = PoolScheduler(scope, dispatcher, configuration.telemetry.timeSource)
+    private val seams: DatabaseSeams = seamsOf(credentials, scheduler)
     private val primary = Node(PRIMARY, poolOf(seams.primary), isPrimary = true, initial = NodeStatus())
     private val replicas: List<Node> = seams.replicas.mapIndexed { index, api ->
         Node("$REPLICA${index + 1}", poolOf(api), isPrimary = false, initial = NodeStatus(isReachable = false))
@@ -272,6 +274,7 @@ public class Database internal constructor(
         scope.cancel()
         primary.pool.close()
         replicas.forEach { replica -> replica.pool.close() }
+        scheduler.shutdownNow()
         telemetry.closed()
     }
 

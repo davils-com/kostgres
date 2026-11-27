@@ -24,6 +24,7 @@ import kotlin.time.Duration
 
 internal object HikariSettings {
     const val CONFIGURATION_FILE: String = "hikaricp.configurationFile"
+    private const val THREAD_PREFIX: String = "kostgres-"
     private const val LAZY: Long = -1
     private const val REFUSED: String =
         "The system property hikaricp.configurationFile is set, which would make HikariCP read a file; Kostgres " +
@@ -33,8 +34,16 @@ internal object HikariSettings {
         check(lookup(CONFIGURATION_FILE) == null) { REFUSED }
     }
 
-    fun of(name: String, configuration: PoolConfiguration, source: DataSource): HikariConfig {
+    fun of(
+        name: String,
+        configuration: PoolConfiguration,
+        source: DataSource,
+        scheduler: PoolScheduler,
+    ): HikariConfig {
+        val threads = Thread.ofVirtual().name("$THREAD_PREFIX$name-", 0)
         val settings = HikariConfig(Properties())
+        settings.scheduledExecutor = scheduler
+        settings.threadFactory = threads.factory()
         settings.dataSource = source
         settings.poolName = name
         settings.maximumPoolSize = configuration.maxSize

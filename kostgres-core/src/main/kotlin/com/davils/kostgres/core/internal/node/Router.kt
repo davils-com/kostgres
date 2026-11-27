@@ -43,9 +43,18 @@ internal class Router(
     suspend fun route(isReadOnly: Boolean, preference: ReadPreference, after: Position?): Route {
         val isPrimaryAsked = !isReadOnly || preference == ReadPreference.Primary
         if (isPrimaryAsked) return Route.To(primary)
-        val replica = chosen(after) ?: awaited(after)
+        return replicated(preference, after)
+    }
+
+    private suspend fun replicated(preference: ReadPreference, after: Position?): Route {
+        val replica = candidateOf(after)
         if (replica != null) return Route.To(replica)
         return fallback(preference)
+    }
+
+    private suspend fun candidateOf(after: Position?): Node? {
+        if (after == Position.UNKNOWN) return null
+        return chosen(after) ?: awaited(after)
     }
 
     fun isServing(status: NodeStatus, after: Position? = null): Boolean {
@@ -56,9 +65,9 @@ internal class Router(
     }
 
     private fun isRecent(lag: Long, status: NodeStatus): Boolean {
-        if (lag == 0L) return true
-        val delay = status.delay ?: return false
-        return delay <= configuration.maxDelay
+        val delay = status.delay
+        val isPrompt = delay != null && delay <= configuration.maxDelay
+        return lag == 0L || isPrompt
     }
 
     private fun hasReplayed(replayed: Position?, after: Position?): Boolean {

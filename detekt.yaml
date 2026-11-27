@@ -104,6 +104,10 @@ ktlint:
     active: false
 
 potential-bugs:
+  # Tests keep schedulers, connections and databases open on purpose, to inspect them after the act.
+  MissingUseCall:
+    active: true
+    excludes: *testSources
   # Tests cast public collections to MutableList on purpose, to prove that they cannot be changed.
   DontDowncastCollectionTypes:
     active: true

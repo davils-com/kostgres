@@ -79,6 +79,10 @@ The following are **not** vulnerabilities in Kostgres:
 
 ## Known Limitations
 
+- **HikariCP opens and closes connections on threads of its own executors.** Kostgres runs the housekeeping of every
+  pool, its keepalive, lifetime and leak checks, as coroutines on the dispatcher the application hands in, and gives
+  HikariCP a factory of virtual threads named `kostgres-<pool>-<n>` for the executors it always builds itself, so no
+  platform thread is started on behalf of Kostgres.
 - **Cancel requests travel without TLS.** PostgreSQL defines the cancel request as a separate connection that
   carries only the process id and the secret key of the session; the driver sends it without TLS. Someone who reads
   the network can therefore cancel a running statement, but neither read nor change data.

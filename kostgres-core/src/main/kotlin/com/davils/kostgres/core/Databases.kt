@@ -49,7 +49,7 @@ public fun postgres(
     val builder = DatabaseBuilder()
     builder.configure()
     val configuration = builder.build()
-    return Database(configuration = configuration, parent = scope, dispatcher = dispatcher) { credentials ->
-        DatabaseWiring.seams(configuration, credentials)
+    return Database(configuration = configuration, parent = scope, dispatcher = dispatcher) { credentials, scheduler ->
+        DatabaseWiring.seams(configuration = configuration, credentials = credentials, scheduler = scheduler)
     }
 }
