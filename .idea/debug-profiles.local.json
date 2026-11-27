@@ -1,0 +1,9 @@
+{
+  "debug-profiles": [
+    {
+      "id": "ef6c282c-3d46-4f5f-be75-c739d4f9beb0",
+      "type": "gdb",
+      "name": "GDB"
+    }
+  ]
+}
