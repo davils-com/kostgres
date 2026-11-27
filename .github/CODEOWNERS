@@ -1,0 +1,22 @@
+# Default owner for everything in the repository.
+*                             @davils-com/maintainers
+
+# The build's own logic and the published API surface change what consumers get.
+/build-logic/                 @davils-com/maintainers
+/gradle/                      @davils-com/maintainers
+/kostgres-core/api/                     @davils-com/maintainers
+/kostgres-exposed/api/                  @davils-com/maintainers
+/kostgres-migration/api/                @davils-com/maintainers
+/kostgres-notification/api/             @davils-com/maintainers
+/kostgres-outbox/api/                   @davils-com/maintainers
+/kostgres-shutdown/api/                 @davils-com/maintainers
+/kostgres-kheck/api/                    @davils-com/maintainers
+/kostgres-environment/api/              @davils-com/maintainers
+/kostgres-testing/api/                  @davils-com/maintainers
+
+# Anything that decides what CI trusts or what leaves the build.
+/.github/workflows/           @davils-com/maintainers
+/.github/kotlin-workflow.yml  @davils-com/maintainers
+/detekt.yaml                  @davils-com/maintainers
+/trivy-secret.yaml            @davils-com/maintainers
+/SECURITY.md                  @davils-com/maintainers

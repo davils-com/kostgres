@@ -1,0 +1,146 @@
+#
+# Copyright 2026 Davils
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
+# What the pipeline of Kostgres does. Every key overrides a default of
+# actions/plan/defaults.yml in davils-com/kotlin-workflow; a key that is not there stops the run.
+version: 1
+gradle:
+  args: ["--stacktrace"]
+
+check:
+  tasks: [check]
+  reproducible:
+    clean-tasks:
+      - ":kostgres-core:clean"
+      - ":kostgres-exposed:clean"
+      - ":kostgres-migration:clean"
+      - ":kostgres-notification:clean"
+      - ":kostgres-outbox:clean"
+      - ":kostgres-shutdown:clean"
+      - ":kostgres-kheck:clean"
+      - ":kostgres-environment:clean"
+      - ":kostgres-testing:clean"
+    tasks:
+      - ":kostgres-core:jar"
+      - ":kostgres-exposed:jar"
+      - ":kostgres-migration:jar"
+      - ":kostgres-notification:jar"
+      - ":kostgres-outbox:jar"
+      - ":kostgres-shutdown:jar"
+      - ":kostgres-kheck:jar"
+      - ":kostgres-environment:jar"
+      - ":kostgres-testing:jar"
+    artifacts:
+      - "kostgres-core/build/libs/*.jar"
+      - "kostgres-exposed/build/libs/*.jar"
+      - "kostgres-migration/build/libs/*.jar"
+      - "kostgres-notification/build/libs/*.jar"
+      - "kostgres-outbox/build/libs/*.jar"
+      - "kostgres-shutdown/build/libs/*.jar"
+      - "kostgres-kheck/build/libs/*.jar"
+      - "kostgres-environment/build/libs/*.jar"
+      - "kostgres-testing/build/libs/*.jar"
+
+policy:
+  push-develop:
+    stages: [check, snapshot]
+    overrides:
+      check:
+        reproducible: { enabled: true }
+  push-main:
+    overrides:
+      check:
+        reproducible: { enabled: true }
+
+security:
+  gradle:
+    tasks: ["kreateAssurance"]
+  dependency-submission:
+    enabled: false
+
+publish:
+  build-tasks: [assemble]
+  tasks:
+    - ":kostgres-core:publishAllPublicationsToDavilsRepository"
+    - ":kostgres-exposed:publishAllPublicationsToDavilsRepository"
+    - ":kostgres-migration:publishAllPublicationsToDavilsRepository"
+    - ":kostgres-notification:publishAllPublicationsToDavilsRepository"
+    - ":kostgres-outbox:publishAllPublicationsToDavilsRepository"
+    - ":kostgres-shutdown:publishAllPublicationsToDavilsRepository"
+    - ":kostgres-kheck:publishAllPublicationsToDavilsRepository"
+    - ":kostgres-environment:publishAllPublicationsToDavilsRepository"
+    - ":kostgres-testing:publishAllPublicationsToDavilsRepository"
+    - ":kostgres-bom:publishAllPublicationsToDavilsRepository"
+
+snapshot:
+  # Kostgres's own build makes every build without a release tag a snapshot.
+  kreate-snapshot: false
+
+release:
+  publications:
+    discovery: explicit
+    list:
+      - path: com/davils/kostgres-core
+        artifact: kostgres-core
+        task: ":kostgres-core:publishMavenPublicationToDavilsRepository"
+      - path: com/davils/kostgres-exposed
+        artifact: kostgres-exposed
+        task: ":kostgres-exposed:publishMavenPublicationToDavilsRepository"
+      - path: com/davils/kostgres-migration
+        artifact: kostgres-migration
+        task: ":kostgres-migration:publishMavenPublicationToDavilsRepository"
+      - path: com/davils/kostgres-notification
+        artifact: kostgres-notification
+        task: ":kostgres-notification:publishMavenPublicationToDavilsRepository"
+      - path: com/davils/kostgres-outbox
+        artifact: kostgres-outbox
+        task: ":kostgres-outbox:publishMavenPublicationToDavilsRepository"
+      - path: com/davils/kostgres-shutdown
+        artifact: kostgres-shutdown
+        task: ":kostgres-shutdown:publishMavenPublicationToDavilsRepository"
+      - path: com/davils/kostgres-kheck
+        artifact: kostgres-kheck
+        task: ":kostgres-kheck:publishMavenPublicationToDavilsRepository"
+      - path: com/davils/kostgres-environment
+        artifact: kostgres-environment
+        task: ":kostgres-environment:publishMavenPublicationToDavilsRepository"
+      - path: com/davils/kostgres-testing
+        artifact: kostgres-testing
+        task: ":kostgres-testing:publishMavenPublicationToDavilsRepository"
+      - path: com/davils/kostgres-bom
+        artifact: kostgres-bom
+        task: ":kostgres-bom:publishMavenPublicationToDavilsRepository"
+  attest:
+    subjects:
+      - "kostgres-core/build/libs/*.jar"
+      - "kostgres-exposed/build/libs/*.jar"
+      - "kostgres-migration/build/libs/*.jar"
+      - "kostgres-notification/build/libs/*.jar"
+      - "kostgres-outbox/build/libs/*.jar"
+      - "kostgres-shutdown/build/libs/*.jar"
+      - "kostgres-kheck/build/libs/*.jar"
+      - "kostgres-environment/build/libs/*.jar"
+      - "kostgres-testing/build/libs/*.jar"
+  github-release:
+    enabled: false
+
+# How a pull request of Dependabot repairs itself, see CONTRIBUTING.md, "Changing a Dependency".
+dependencies:
+  lock:
+    invocations:
+      - ["kreateResolveAndLockAll", "--write-locks", "--no-configuration-cache"]
+  verification:
+    tasks: [check]
