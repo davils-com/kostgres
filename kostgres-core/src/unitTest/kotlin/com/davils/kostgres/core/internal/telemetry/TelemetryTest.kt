@@ -21,12 +21,14 @@ import com.davils.kollect.core.trace.SpanOutcome
 import com.davils.konfetti.testing.testEventBus
 import com.davils.kostgres.core.failure.DatabaseFailure
 import com.davils.kostgres.core.failure.Phase
+import com.davils.kostgres.core.failure.RejectionKind
 import com.davils.kostgres.core.fixture.configured
 import com.davils.kostgres.core.internal.pool.PoolGauges
 import com.davils.kostgres.core.telemetry.DatabaseEvent
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -39,6 +41,8 @@ private const val NODE: String = "primary"
 private const val OPERATION: String = "billing"
 private const val REPLICA: String = "replica-1"
 private const val LAG_BYTES: Long = 42
+
+private const val SELECT: String = "select"
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TelemetryTest : FunSpec({
@@ -111,13 +115,33 @@ class TelemetryTest : FunSpec({
             val quiet = Telemetry(DATABASE, configured().telemetry, "db.internal:5432")
             val traced = Telemetry(DATABASE, configured { telemetry { isStatementTraced = true } }.telemetry, "db")
 
-            quiet.statement("select") shouldBe null
+            quiet.statement(SELECT) shouldBe null
             quiet.isStatementTraced shouldBe false
             traced.isStatementTraced shouldBe true
             val span = quiet.transaction(operation = OPERATION, isReadOnly = true)
             quiet.ended(span, DatabaseFailure.Closed)
             quiet.ended(quiet.transaction(operation = OPERATION, isReadOnly = false), null)
             SpanOutcome.Error.name shouldBe "Error"
+        }
+    }
+
+    context("a telemetry without meters") {
+        test("traces statements only when asked and counts nothing") {
+            val quiet = Telemetry(
+                DATABASE,
+                configured { telemetry { slowTransaction = 1.milliseconds } }.telemetry,
+                "db",
+            )
+            quiet.statement(SELECT) shouldBe null
+            quiet.finished(operation = OPERATION, isReadOnly = false, failure = null, duration = 1.seconds)
+            quiet.rotated(isRefused = false)
+            quiet.lags(lags = { mapOf(REPLICA to null) }, delays = { mapOf(REPLICA to null) })
+            val traced = Telemetry(DATABASE, configured { telemetry { isStatementTraced = true } }.telemetry, "db")
+            traced.statement(SELECT) shouldNotBe null
+            val counted = Telemetry(DATABASE, configured { telemetry { meters = meterRegistry() } }.telemetry, "db")
+            val rejected = DatabaseFailure.Rejected(RejectionKind.Saturated)
+            counted.finished(operation = OPERATION, isReadOnly = false, failure = rejected, duration = 1.seconds)
+            counted.lags(lags = { mapOf(REPLICA to null) }, delays = { mapOf(REPLICA to null) })
         }
     }
 })
