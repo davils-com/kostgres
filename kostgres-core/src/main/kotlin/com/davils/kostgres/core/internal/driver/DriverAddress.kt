@@ -19,14 +19,14 @@ package com.davils.kostgres.core.internal.driver
 import com.davils.kostgres.core.endpoint.ServerAddress
 import org.postgresql.util.HostSpec
 
-internal class DriverAddress(addresses: List<ServerAddress>, database: String) {
+internal class DriverAddress(addresses: List<ServerAddress>, private val database: String) {
     val hosts: List<HostSpec> = addresses.map { address -> HostSpec(address.host.authority, address.port.value) }
 
     val url: String = SCHEME + addresses.joinToString(SEPARATOR) { address -> address.toString() } + PATH + database
 
-    val properties: Map<String, String> = mapOf(
-        HOST to addresses.joinToString(SEPARATOR) { address -> address.host.authority },
-        PORT to addresses.joinToString(SEPARATOR) { address -> address.port.value.toString() },
+    fun propertiesOf(host: HostSpec): Map<String, String> = mapOf(
+        HOST to host.host,
+        PORT to host.port.toString(),
         DATABASE to database,
     )
 

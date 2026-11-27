@@ -25,6 +25,7 @@ import com.davils.kostgres.core.internal.driver.HandshakeRefusal
 import com.davils.kostgres.core.internal.tls.SealedSocketFactory
 import com.davils.krypt.tls.TlsContext
 import org.postgresql.jdbc.PgConnection
+import org.postgresql.util.HostSpec
 import java.sql.Connection
 import java.sql.SQLException
 import java.util.Properties
@@ -35,25 +36,50 @@ internal class JdbcConnector(
     private val handshake: Handshake,
     private val tls: TlsContext?,
     private val hasClientIdentity: Boolean,
+    private val status: HostStatus,
 ) : ConnectorApi {
+    @Suppress("MissingUseCall")
     override fun connect(credentials: Credentials, overrides: Map<String, String>): Connection {
         val password = credentials.password
         if (password == null && !hasClientIdentity) throw HandshakeRefusal(UnsupportedReason.NoClientCertificate)
         val revealed = password?.reveal { characters -> String(characters) }
         val login = DriverProperties.authenticated(user = credentials.user, password = revealed)
-        val sealed = sealedOf(login = login, overrides = overrides)
-        val connection = PgConnection(address.hosts.toTypedArray(), sealed, address.url)
-        return checked(connection)
+        val failures = mutableListOf<SQLException>()
+        val hosts = status.ordered(address.hosts)
+        val connection = hosts.firstNotNullOfOrNull { host ->
+            val sealed = sealedOf(host = host, login = login, overrides = overrides)
+            opened(host = host, sealed = sealed, failures = failures)
+        }
+        return connection ?: throw decisive(failures)
     }
 
-    fun sealedOf(login: Map<String, String>, overrides: Map<String, String>): Properties {
+    fun sealedOf(host: HostSpec, login: Map<String, String>, overrides: Map<String, String>): Properties {
         val sealed = Properties()
-        address.properties.forEach { (name, value) -> sealed.setProperty(name, value) }
+        address.propertiesOf(host).forEach { (name, value) -> sealed.setProperty(name, value) }
         properties.forEach { (name, value) -> sealed.setProperty(name, value) }
         overrides.forEach { (name, value) -> sealed.setProperty(name, value) }
         login.forEach { (name, value) -> sealed.setProperty(name, value) }
         tls?.let { context -> sealed[SealedSocketFactory.CONTEXT_PROPERTY] = context }
         return sealed
+    }
+
+    private fun opened(host: HostSpec, sealed: Properties, failures: MutableList<SQLException>): Connection? {
+        try {
+            val connection = checked(PgConnection(arrayOf(host), sealed, address.url))
+            status.succeeded(host)
+            return connection
+        } catch (failed: SQLException) {
+            status.failed(host)
+            failures += failed
+            return null
+        }
+    }
+
+    private fun decisive(failures: List<SQLException>): SQLException {
+        val refusal = failures.firstOrNull { failure -> failure is HandshakeRefusal }
+        val decisive = refusal ?: failures.last()
+        failures.filter { failure -> failure !== decisive }.forEach(decisive::addSuppressed)
+        return decisive
     }
 
     private fun checked(connection: Connection): Connection {

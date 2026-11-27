@@ -16,7 +16,12 @@
 
 package com.davils.kostgres.core.internal.driver
 
-internal enum class NodeRole(val targetServerType: String) {
-    Primary("primary"),
-    Replica("any"),
+import java.sql.SQLException
+
+internal class StandbyRefusal : SQLException(STANDBY, UNABLE_TO_CONNECT) {
+    private companion object {
+        private const val STANDBY: String = "The host is a standby, not the primary"
+        private const val UNABLE_TO_CONNECT: String = "08001"
+        private const val serialVersionUID: Long = 1L
+    }
 }

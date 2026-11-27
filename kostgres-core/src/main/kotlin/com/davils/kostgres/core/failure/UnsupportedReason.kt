@@ -37,12 +37,20 @@ public enum class UnsupportedReason {
     ServerEncoding,
 
     /**
-     * Tenancy by rows is on, but the role is a superuser or bypasses row level security, so the tenants would not be
-     * kept apart.
+     * Tenancy is on, but the role is a superuser or bypasses row level security, so the tenants would not be kept
+     * apart.
      *
      * @since 1.0.0
      */
     PrivilegedRole,
+
+    /**
+     * The primary starts every transaction read-only, because `default_transaction_read_only` is on for the role or
+     * the database, so it could not take a single write.
+     *
+     * @since 1.0.0
+     */
+    ReadOnlyPrimary,
 
     /**
      * A tenant does not name a valid schema, so tenancy by schemas cannot reach its data.

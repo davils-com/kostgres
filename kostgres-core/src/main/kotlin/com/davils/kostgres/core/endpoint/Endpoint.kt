@@ -57,7 +57,7 @@ public class Endpoint internal constructor(builder: EndpointBuilder) : Validatab
     public val schema: Identifier? = builder.schema
 
     /**
-     * How long the driver trusts what it learned about a host.
+     * How long a host that could not be reached or was no primary is tried last.
      *
      * @since 1.0.0
      */

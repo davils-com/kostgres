@@ -20,26 +20,33 @@ package com.davils.kostgres.core.internal.connector
 
 import com.davils.kostgres.core.failure.UnsupportedReason
 import com.davils.kostgres.core.internal.driver.HandshakeRefusal
+import com.davils.kostgres.core.internal.driver.StandbyRefusal
 import java.sql.Connection
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
-internal class Handshake(private val isRoleRestricted: Boolean) {
+internal class Handshake(private val isRoleRestricted: Boolean, private val isWritable: Boolean) {
     private val last = AtomicReference<ServerFacts?>(null)
 
     val facts: ServerFacts? get() = last.load()
 
     fun check(connection: Connection) {
         val facts = factsOf(connection)
+        if (isWritable && facts.isInRecovery) throw StandbyRefusal()
         val refusal = refusalOf(facts)
         if (refusal != null) throw HandshakeRefusal(refusal)
         last.store(facts)
     }
 
     fun refusalOf(facts: ServerFacts): UnsupportedReason? {
-        if (facts.versionNumber < MINIMUM_VERSION) return UnsupportedReason.ServerVersion
-        if (facts.encoding != UTF8) return UnsupportedReason.ServerEncoding
-        return UnsupportedReason.PrivilegedRole.takeIf { isRoleRestricted && facts.isPrivileged }
+        val checks = listOf(
+            UnsupportedReason.ServerVersion to (facts.versionNumber < MINIMUM_VERSION),
+            UnsupportedReason.ServerEncoding to (facts.encoding != UTF8),
+            UnsupportedReason.PrivilegedRole to (isRoleRestricted && facts.isPrivileged),
+            UnsupportedReason.ReadOnlyPrimary to (isWritable && facts.isReadOnly),
+        )
+        val failed = checks.firstOrNull { (_, isFailed) -> isFailed }
+        return failed?.first
     }
 
     private fun factsOf(connection: Connection): ServerFacts = connection.createStatement().use { statement ->
@@ -49,6 +56,8 @@ internal class Handshake(private val isRoleRestricted: Boolean) {
                 versionNumber = rows.getString(VERSION).toIntOrNull() ?: 0,
                 encoding = rows.getString(ENCODING).orEmpty(),
                 isPrivileged = rows.getBoolean(PRIVILEGED),
+                isReadOnly = rows.getBoolean(READ_ONLY),
+                isInRecovery = rows.getBoolean(RECOVERY),
             )
         }
     }
@@ -57,11 +66,15 @@ internal class Handshake(private val isRoleRestricted: Boolean) {
         const val QUESTION: String = "select current_setting('server_version_num') as version, " +
             "current_setting('server_encoding') as encoding, " +
             "coalesce((select rolsuper or rolbypassrls from pg_roles where rolname = current_user), true) " +
-            "as privileged"
+            "as privileged, " +
+            "current_setting('default_transaction_read_only') = 'on' as read_only, " +
+            "pg_is_in_recovery() as recovery"
         const val MINIMUM_VERSION: Int = 180_000
         private const val UTF8: String = "UTF8"
         private const val VERSION: String = "version"
         private const val ENCODING: String = "encoding"
         private const val PRIVILEGED: String = "privileged"
+        private const val READ_ONLY: String = "read_only"
+        private const val RECOVERY: String = "recovery"
     }
 }

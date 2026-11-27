@@ -80,8 +80,8 @@ public class EndpointBuilder internal constructor() : ValidatingBuilder<Endpoint
         }
 
     /**
-     * How long the driver trusts what it learned about a host, such as whether it is the primary, before it asks
-     * again; ten seconds by default.
+     * How long a host that could not be reached or turned out not to be the primary is tried last, after the other
+     * hosts; ten seconds by default. Each database keeps this knowledge to itself.
      *
      * @since 1.0.0
      */
@@ -92,7 +92,8 @@ public class EndpointBuilder internal constructor() : ValidatingBuilder<Endpoint
         }
 
     /**
-     * Adds a host the driver tries when the hosts before it cannot be reached or are no primary.
+     * Adds a host Kostgres tries, one after the other, when the hosts before it cannot be reached or are no primary;
+     * a host counts as the primary only when it is not in recovery, which every new connection checks.
      *
      * @param host the host name or IP address.
      * @param port the port; [ServerAddress.DEFAULT_PORT] by default.

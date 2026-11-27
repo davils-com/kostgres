@@ -41,12 +41,15 @@ private val FILE_PROPERTIES: List<String> = listOf(
     "authenticationPluginClassName",
     "sslhostnameverifier",
     "connectExecutor",
+    "hostRecheckSeconds",
 )
 
 class DriverPropertiesTest : FunSpec({
     context("the hardened properties") {
-        test("pin the server version, refuse Kerberos and never autosave") {
-            val properties = DriverProperties.of(configured(), NodeRole.Primary)
+        test(
+            "pin the server version, refuse Kerberos, never autosave and leave the choice of the primary to Kostgres",
+        ) {
+            val properties = DriverProperties.of(configured())
 
             properties shouldContainAll mapOf(
                 "assumeMinServerVersion" to "18",
@@ -54,19 +57,19 @@ class DriverPropertiesTest : FunSpec({
                 "jaasLogin" to OFF,
                 "autosave" to "never",
                 "loadBalanceHosts" to OFF,
-                "targetServerType" to "primary",
+                "targetServerType" to "any",
             )
         }
 
         test("set no property through which the driver would load a class or read a file") {
-            val properties = DriverProperties.of(configured(), NodeRole.Primary)
+            val properties = DriverProperties.of(configured())
 
             FILE_PROPERTIES.forEach { name -> properties shouldNotContainKey name }
         }
 
         test("hide the detail of server errors unless the diagnostics are on") {
-            val hidden = DriverProperties.of(configured(), NodeRole.Primary)
-            val shown = DriverProperties.of(configured { telemetry { isDiagnosticsEnabled = true } }, NodeRole.Primary)
+            val hidden = DriverProperties.of(configured())
+            val shown = DriverProperties.of(configured { telemetry { isDiagnosticsEnabled = true } })
 
             hidden["logServerErrorDetail"] shouldBe OFF
             shown["logServerErrorDetail"] shouldBe "true"
@@ -75,14 +78,14 @@ class DriverPropertiesTest : FunSpec({
 
     context("the transport") {
         test("hands every TLS connection to the sealed socket factory") {
-            val properties = DriverProperties.of(configured(), NodeRole.Primary)
+            val properties = DriverProperties.of(configured())
 
             properties[SSL_FACTORY] shouldBe SealedSocketFactory::class.java.name
             properties[SSL_MODE] shouldBe "verify-full"
         }
 
         test("switches TLS off only when the configuration does") {
-            val properties = DriverProperties.of(plaintext(), NodeRole.Primary)
+            val properties = DriverProperties.of(plaintext())
 
             properties[SSL_MODE] shouldBe "disable"
             properties shouldNotContainKey SSL_FACTORY
@@ -107,7 +110,7 @@ class DriverPropertiesTest : FunSpec({
                 connection { prepareThreshold = 0 }
             }
 
-            DriverProperties.of(pooled, NodeRole.Primary)["preparedStatementCacheQueries"] shouldBe "0"
+            DriverProperties.of(pooled)["preparedStatementCacheQueries"] shouldBe "0"
         }
     }
 })

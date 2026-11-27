@@ -56,7 +56,7 @@ internal object DriverProperties {
     private const val GSS_ENCRYPTION_MODE: String = "gssEncMode"
     private const val JAAS_LOGIN: String = "jaasLogin"
     private const val LOG_SERVER_ERROR_DETAIL: String = "logServerErrorDetail"
-    private const val HOST_RECHECK_SECONDS: String = "hostRecheckSeconds"
+    private const val ANY_SERVER: String = "any"
     private const val LOAD_BALANCE_HOSTS: String = "loadBalanceHosts"
     private const val AUTOSAVE: String = "autosave"
     private const val NEVER: String = "never"
@@ -64,9 +64,9 @@ internal object DriverProperties {
     private const val SSL_NEGOTIATION: String = "sslNegotiation"
     private const val CHANNEL_BINDING: String = "channelBinding"
 
-    fun of(configuration: DatabaseConfiguration, role: NodeRole): Map<String, String> {
+    fun of(configuration: DatabaseConfiguration): Map<String, String> {
         val schema = configuration.endpoint.schema?.let { name -> mapOf(CURRENT_SCHEMA to name.value) }
-        return hardened(configuration, role) +
+        return hardened(configuration) +
             tuned(configuration.connection, configuration.profile) +
             transport(configuration.tls) +
             schema.orEmpty()
@@ -83,15 +83,14 @@ internal object DriverProperties {
         return SCRAM
     }
 
-    private fun hardened(configuration: DatabaseConfiguration, role: NodeRole): Map<String, String> = mapOf(
+    private fun hardened(configuration: DatabaseConfiguration): Map<String, String> = mapOf(
         APPLICATION_NAME to configuration.applicationName,
         ASSUME_MIN_SERVER_VERSION to MINIMUM_SERVER_VERSION,
         GSS_ENCRYPTION_MODE to DISABLED,
         JAAS_LOGIN to false.toString(),
         LOG_SERVER_ERROR_DETAIL to configuration.telemetry.isDiagnosticsEnabled.toString(),
         BINARY_TRANSFER to true.toString(),
-        TARGET_SERVER_TYPE to role.targetServerType,
-        HOST_RECHECK_SECONDS to secondsOf(configuration.endpoint.hostRecheck),
+        TARGET_SERVER_TYPE to ANY_SERVER,
         LOAD_BALANCE_HOSTS to false.toString(),
         AUTOSAVE to NEVER,
         CLEANUP_SAVEPOINTS to false.toString(),

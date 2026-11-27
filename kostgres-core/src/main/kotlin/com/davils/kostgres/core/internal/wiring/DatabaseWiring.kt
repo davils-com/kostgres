@@ -19,30 +19,40 @@ package com.davils.kostgres.core.internal.wiring
 import com.davils.kostgres.core.DatabaseConfiguration
 import com.davils.kostgres.core.endpoint.ServerAddress
 import com.davils.kostgres.core.internal.connector.Handshake
+import com.davils.kostgres.core.internal.connector.HostStatus
 import com.davils.kostgres.core.internal.connector.JdbcConnector
 import com.davils.kostgres.core.internal.connector.SealedDataSource
 import com.davils.kostgres.core.internal.credentials.CredentialsCache
 import com.davils.kostgres.core.internal.driver.DriverAddress
 import com.davils.kostgres.core.internal.driver.DriverProperties
-import com.davils.kostgres.core.internal.driver.NodeRole
 import com.davils.kostgres.core.internal.pool.HikariSettings
 import com.davils.kostgres.core.internal.pool.JdbcPool
 import com.davils.kostgres.core.internal.pool.PoolApi
 import com.davils.kostgres.core.tenancy.TenancyMode
-import com.davils.krypt.tls.TlsContext
 
 internal object DatabaseWiring {
     fun seams(configuration: DatabaseConfiguration, credentials: CredentialsCache): DatabaseSeams {
         HikariSettings.requireNoConfigurationFile()
-        val tls = configuration.tls.context?.takeIf { configuration.tls.isEnabled }
-        val handshake = Handshake(isRoleRestricted = configuration.tenancy.mode == TenancyMode.Row)
-        val primary = connector(configuration, configuration.endpoint.addresses, NodeRole.Primary, tls, handshake)
+        val isRoleRestricted = configuration.tenancy.mode != TenancyMode.Disabled
+        val handshake = Handshake(isRoleRestricted = isRoleRestricted, isWritable = true)
+        val reading = Handshake(isRoleRestricted = isRoleRestricted, isWritable = false)
+        val primary = connector(configuration, configuration.endpoint.addresses, handshake)
         val replicas = configuration.replicas.addresses.mapIndexed { index, address ->
-            val replica = connector(configuration, listOf(address), NodeRole.Replica, tls, handshake)
-            pooled("${configuration.name}-replica-${index + 1}", configuration, replica, credentials)
+            val replica = connector(configuration, listOf(address), reading)
+            pooled(
+                name = "${configuration.name}-replica-${index + 1}",
+                configuration = configuration,
+                connector = replica,
+                credentials = credentials,
+            )
         }
         return DatabaseSeams(
-            primary = pooled(configuration.name, configuration, primary, credentials),
+            primary = pooled(
+                name = configuration.name,
+                configuration = configuration,
+                connector = primary,
+                credentials = credentials,
+            ),
             replicas = replicas,
             handshake = handshake,
             connector = primary,
@@ -52,15 +62,14 @@ internal object DatabaseWiring {
     private fun connector(
         configuration: DatabaseConfiguration,
         addresses: List<ServerAddress>,
-        role: NodeRole,
-        tls: TlsContext?,
         handshake: Handshake,
     ): JdbcConnector = JdbcConnector(
         address = DriverAddress(addresses, configuration.endpoint.database),
-        properties = DriverProperties.of(configuration, role),
+        properties = DriverProperties.of(configuration),
         handshake = handshake,
-        tls = tls,
+        tls = configuration.tls.context?.takeIf { configuration.tls.isEnabled },
         hasClientIdentity = configuration.tls.hasClientIdentity,
+        status = HostStatus(configuration.endpoint.hostRecheck, configuration.telemetry.timeSource),
     )
 
     private fun pooled(

@@ -52,7 +52,7 @@ Kostgres guarantees:
   and then only escaped through `SafeText`.
 - **No repetition of work that left the process.** A commit whose result is unknown, a statement timeout and a block
   that consumed an input which cannot be replayed are never retried.
-- **Tenancy fails closed.** With row tenancy, a role that is a superuser or may bypass row level security is refused
+- **Tenancy fails closed.** With tenancy on, a role that is a superuser or may bypass row level security is refused
   on every new connection; a transaction without a tenant, or one that joins a transaction of another tenant, fails.
 
 ## Scope

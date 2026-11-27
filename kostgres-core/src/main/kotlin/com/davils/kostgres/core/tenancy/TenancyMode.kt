@@ -39,7 +39,8 @@ public enum class TenancyMode {
     Row,
 
     /**
-     * Every transaction searches the schema of the tenant of its caller first, then the shared schemas.
+     * Every transaction searches the schema of the tenant of its caller first, then the shared schemas. A role that is
+     * a superuser or bypasses row level security is refused on every new connection, as with tenancy by rows.
      *
      * @since 1.0.0
      */

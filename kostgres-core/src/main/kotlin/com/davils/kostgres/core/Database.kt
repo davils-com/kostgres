@@ -143,8 +143,9 @@ public class Database internal constructor(
     }
 
     /**
-     * Reaches the primary and checks it: its version, its encoding and, with tenancy by rows, the rights of the
-     * role. Call it once at startup to fail fast; every new connection is checked the same way regardless.
+     * Reaches the primary and checks it: its version, its encoding, whether it takes writes and, with tenancy, the
+     * rights of the role. Call it once at startup to fail fast; every new connection is checked the same way
+     * regardless.
      *
      * @return what the database learned about the primary, or why it cannot use it.
      * @since 1.0.0

@@ -16,7 +16,13 @@
 
 package com.davils.kostgres.core.internal.connector
 
-internal class ServerFacts(val versionNumber: Int, val encoding: String, val isPrivileged: Boolean) {
+internal class ServerFacts(
+    val versionNumber: Int,
+    val encoding: String,
+    val isPrivileged: Boolean,
+    val isReadOnly: Boolean,
+    val isInRecovery: Boolean,
+) {
     val version: String get() = "${versionNumber / MAJOR_FACTOR}.${versionNumber % MAJOR_FACTOR}"
 
     private companion object {
