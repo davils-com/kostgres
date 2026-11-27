@@ -52,7 +52,7 @@ private fun codesOf(configure: DatabaseBuilder.() -> Unit): List<String> {
 private val badNames: List<String> = listOf("", "Upper", "-start", "space name", "a".repeat(TOO_LONG + 1))
 private val badDatabases: List<String> = listOf("", "-start", "semi;colon", "a".repeat(TOO_LONG))
 private val badHosts: List<String> = listOf("", "-host", "host-", "under_score", "a".repeat(TOO_LONG) + ".example")
-private val badApplications: List<String> = listOf("", " leading", "tab\tname", "a".repeat(TOO_LONG))
+private val badApplications: List<String> = listOf("", " leading", "tab\tname", "caf\u00e9", "a".repeat(TOO_LONG))
 
 class RulesTest : FunSpec({
     context("the name of a database") {
@@ -159,6 +159,18 @@ class RulesTest : FunSpec({
                     minIdle = Limits.MAX_POOL_SIZE + 1
                 }
             }.count { code -> code == ViolationCodes.INVALID_DURATION.value } shouldBe 2
+        }
+    }
+
+    context("a timeout of the driver") {
+        withTests(
+            nameFn = { duration -> "is refused in whole seconds when it is $duration" },
+            ts = listOf(Duration.ZERO, 1500.milliseconds, Duration.INFINITE),
+        ) { duration ->
+            codesOf {
+                endpoint { database = DATABASE }
+                connection { connectTimeout = duration }
+            } shouldContain ViolationCodes.INVALID_DURATION.value
         }
     }
 })

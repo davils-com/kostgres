@@ -63,8 +63,3 @@ internal fun ValidationScope.applicationName(property: KProperty<*>, name: Strin
     if (isPrintable && isShaped) return
     fail(property, "must be 1 to $maxLength printable ASCII characters", ViolationCodes.INVALID_NAME)
 }
-
-internal fun isApplicationName(name: String, maxLength: Int): Boolean {
-    val isPrintable = name.all { character -> character in FIRST_PRINTABLE..LAST_PRINTABLE }
-    return isPrintable && name.length in 1..maxLength && name.first() != FIRST_PRINTABLE
-}
