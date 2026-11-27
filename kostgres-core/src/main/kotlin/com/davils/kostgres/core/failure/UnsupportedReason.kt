@@ -91,6 +91,13 @@ public enum class UnsupportedReason {
     TlsDisabled,
 
     /**
+     * The payload of a notification does not fit the limit of PostgreSQL of fewer than 8000 bytes.
+     *
+     * @since 1.0.0
+     */
+    PayloadTooLarge,
+
+    /**
      * A query returned more rows than the most collected rows of `Limits`; such a result is read with a cursor.
      *
      * @since 1.0.0
