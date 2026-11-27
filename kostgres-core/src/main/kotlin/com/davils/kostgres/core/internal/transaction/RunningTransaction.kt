@@ -134,7 +134,12 @@ internal class RunningTransaction(
         try {
             val name = state.nextSavepoint()
             return when (val opened = command(SAVEPOINT + name)) {
-                is Outcome.Success -> concluded(name, block())
+                is Outcome.Success -> try {
+                    concluded(name, block())
+                } catch (aborted: Abort) {
+                    reverted(name, aborted.failure)
+                }
+
                 is Outcome.Failure -> opened
             }
         } finally {
