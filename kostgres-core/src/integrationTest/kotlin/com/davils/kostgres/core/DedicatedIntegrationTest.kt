@@ -47,10 +47,10 @@ class DedicatedIntegrationTest : FunSpec({
         val name = server.createDatabase()
         val database = TestDatabases.secured(this, server, name)
         try {
-            val own = database.dedicated().shouldBeInstanceOf<Outcome.Success<Connection>>().value
+            val own = database.sessions.dedicated().shouldBeInstanceOf<Outcome.Success<Connection>>().value
             own.use { connection -> connection.currentUser() shouldBe Roles.APPLICATION }
             val owner = Credentials.Password(Roles.OWNER, SecretText.of(Roles.PASSWORD))
-            val owned = database.dedicated(owner).shouldBeInstanceOf<Outcome.Success<Connection>>().value
+            val owned = database.sessions.dedicated(owner).shouldBeInstanceOf<Outcome.Success<Connection>>().value
             owned.use { connection -> connection.currentUser() shouldBe Roles.OWNER }
         } finally {
             database.close()
@@ -62,10 +62,10 @@ class DedicatedIntegrationTest : FunSpec({
         val name = server.createDatabase()
         val database = TestDatabases.secured(this, server, name)
         try {
-            val refused = database.dedicated(Credentials.Password(Roles.OWNER, SecretText.of("wrong")))
+            val refused = database.sessions.dedicated(Credentials.Password(Roles.OWNER, SecretText.of("wrong")))
             val failure = refused.shouldBeInstanceOf<Outcome.Failure<DatabaseFailure>>().failure
             failure.shouldBeInstanceOf<DatabaseFailure.Server>().state.value shouldBe "28P01"
-            database
+            database.sessions
                 .failureOf(SQLException("gone", "08006"), Phase.Execute)
                 .shouldBeInstanceOf<DatabaseFailure.Connection>()
         } finally {

@@ -24,19 +24,14 @@ import com.davils.kontinuity.core.Environment
 import com.davils.kontinuity.core.environment
 import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kore.core.dsl.ValidatingBuilder
-import com.davils.kore.core.failure.contained
-import com.davils.kore.core.failure.rethrowIfFatal
 import com.davils.kore.core.outcome.Outcome
 import com.davils.kore.core.outcome.map
 import com.davils.kore.core.validation.Validatable
-import com.davils.kostgres.core.credentials.Credentials
 import com.davils.kostgres.core.failure.DatabaseFailure
-import com.davils.kostgres.core.failure.Phase
 import com.davils.kostgres.core.failure.UnsupportedReason
 import com.davils.kostgres.core.internal.connector.ConnectObserver
 import com.davils.kostgres.core.internal.credentials.CredentialsCache
 import com.davils.kostgres.core.internal.driver.FailureClassifier
-import com.davils.kostgres.core.internal.driver.JdbcFailures
 import com.davils.kostgres.core.internal.lock.Election
 import com.davils.kostgres.core.internal.lock.SessionLocks
 import com.davils.kostgres.core.internal.node.HealthJudge
@@ -70,7 +65,6 @@ import com.davils.krypt.x509.path.TrustAnchor
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,10 +74,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.sql.Connection
-import java.sql.SQLException
 import kotlin.time.Duration
 
 /**
@@ -185,6 +176,20 @@ public class Database internal constructor(
         applicationName = configuration.applicationName,
         fetchSize = configuration.connection.fetchSize,
         timeSource = configuration.telemetry.timeSource,
+    )
+
+    /**
+     * The sessions of the database outside of its pools, for the modules of Kostgres.
+     *
+     * @since 1.0.0
+     */
+    @DavilsInternal
+    public val sessions: Sessions = Sessions(
+        connector = checkNotNull(seams.connector),
+        credentials = credentials,
+        classifier = classifier,
+        dispatcher = dispatcher,
+        refusal = ::sessionRefusal,
     )
 
     /**
@@ -341,47 +346,6 @@ public class Database internal constructor(
         val refusal = sessionRefusal()
         if (refusal != null) return Outcome.Failure(refusal)
         return builtOf(ElectionOptionsBuilder(), options).map { built -> elected(key, scope, built) }
-    }
-
-    /**
-     * Opens a connection of its own on the primary through the sealed driver path, outside of every pool, for the
-     * modules of Kostgres that hold a session for long, such as the listener of notifications or the migrator. The
-     * connection passes the same handshake as every other one; the caller owns it and closes it.
-     *
-     * @param credentials the credentials to log in with, such as those of the owner of the schema, or `null` for the
-     *   credentials of the database.
-     * @return the connection; `Unsupported` behind a pooler in transaction mode, which keeps no session; `Closed`
-     *   after [close]; or why the connection could not be opened.
-     * @since 1.0.0
-     */
-    @DavilsInternal
-    @Suppress("MissingUseCall")
-    public suspend fun dedicated(credentials: Credentials? = null): Outcome<Connection, DatabaseFailure> {
-        val refusal = sessionRefusal()
-        if (refusal != null) return Outcome.Failure(refusal)
-        val login = credentials ?: this.credentials.current()
-        val connector = checkNotNull(seams.connector)
-        val opened = withContext(NonCancellable + dispatcher) { contained { connector.connect(login) } }
-        return opened.fold(onSuccess = { connection -> Outcome.Success(connection) }, onFailure = ::unopened)
-    }
-
-    /**
-     * Classifies a failure of the driver as every call of the database does, for the modules of Kostgres that drive
-     * a connection themselves.
-     *
-     * @param exception the failure of the driver.
-     * @param phase where the failure happened.
-     * @return the failure.
-     * @since 1.0.0
-     */
-    @DavilsInternal
-    public fun failureOf(exception: SQLException, phase: Phase): DatabaseFailure =
-        classifier.classify(JdbcFailures.of(exception), phase)
-
-    private fun unopened(failure: Throwable): Outcome<Connection, DatabaseFailure> {
-        failure.rethrowIfFatal()
-        if (failure !is SQLException) throw failure
-        return Outcome.Failure(failureOf(failure, Phase.Connect))
     }
 
     /**
