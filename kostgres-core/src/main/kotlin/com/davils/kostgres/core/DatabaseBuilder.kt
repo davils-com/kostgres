@@ -55,7 +55,7 @@ public class DatabaseBuilder internal constructor() : ValidatingBuilder<Database
     override val subject: String get() = "database"
 
     internal var endpoint: Endpoint? = null
-    internal var tls: TlsConfiguration = TlsBuilder().build()
+    internal var tls: TlsConfiguration = undeclaredTls()
     internal var isTlsDeclared: Boolean = false
     internal var connection: ConnectionConfiguration = ConnectionBuilder().build()
     internal var pool: PoolConfiguration = PoolBuilder().build()
@@ -259,4 +259,10 @@ public class DatabaseBuilder internal constructor() : ValidatingBuilder<Database
          */
         public val DEFAULT_CREDENTIALS_REFRESH: Duration = 1.minutes
     }
+}
+
+private fun undeclaredTls(): TlsConfiguration {
+    val builder = TlsBuilder()
+    builder.isDisabled = true
+    return builder.build()
 }
