@@ -118,6 +118,7 @@ class ExposedTest : FunSpec({
             Hosts.gateway.columnType.valueFromDB("2001:db8::1") shouldBe IpInterface.parse("2001:db8::1/128")
             Hosts.block.columnType.valueFromDB("10.0.0.0/8") shouldBe IpNetwork.parse("10.0.0.0/8")
             Hosts.name.columnType.valueFromDB("Ada") shouldBe "Ada"
+            Hosts.name.columnType.nonNullValueToString("O'Brien") shouldBe "'O''Brien'::citext"
             Hosts.name.columnType.notNullValueToDB("Ada") shouldBe "Ada"
         }
     }

@@ -29,5 +29,15 @@ internal class TypedTextColumnType<T : Any>(
 
     override fun notNullValueToDB(value: T): Any = written(value)
 
+    override fun nonNullValueToString(value: T): String {
+        val escaped = written(value).replace(oldValue = QUOTE, newValue = ESCAPED_QUOTE)
+        return "$QUOTE$escaped$QUOTE::$type"
+    }
+
     override fun parameterMarker(value: T?): String = "?::$type"
+
+    private companion object {
+        private const val QUOTE: String = "'"
+        private const val ESCAPED_QUOTE: String = "''"
+    }
 }

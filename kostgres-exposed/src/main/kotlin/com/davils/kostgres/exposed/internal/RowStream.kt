@@ -40,8 +40,11 @@ internal class RowStream<R>(capacity: Int) {
         collect: suspend (Flow<R>) -> T,
     ): Outcome<T, DatabaseFailure> = coroutineScope {
         val producing = async { closing(produce) }
-        val collected = collect(rows.receiveAsFlow())
-        rows.cancel()
+        val collected = try {
+            collect(rows.receiveAsFlow())
+        } finally {
+            rows.cancel()
+        }
         producing.await().map { collected }
     }
 

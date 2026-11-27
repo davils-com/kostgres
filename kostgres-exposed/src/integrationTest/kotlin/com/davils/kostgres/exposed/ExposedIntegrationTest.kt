@@ -41,23 +41,32 @@ import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.count
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.withTimeout
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.update
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import com.davils.kore.core.identity.Uuid as KoreUuid
 
 private const val EVENTS: Int = 2_500
+private val SETTLED: Duration = 10.seconds
+private val SLOW_COLLECTOR: Duration = 200.milliseconds
 private const val RANKS: Int = 7
 private const val SMALL_PAGE: Int = 3
 private const val LARGE_PAGE: Int = 1_000
@@ -227,6 +236,23 @@ class ExposedIntegrationTest : FunSpec({
             streamed shouldBe Outcome.Success(EVENTS)
             val early = exposed.stream(rows = { Events.selectAll().asSequence() }) { rows -> rows.take(EARLY).toList() }
             early.value() shouldHaveSize EARLY
+            shouldThrow<IllegalStateException> {
+                withTimeout(SETTLED) {
+                    val all: JdbcTransaction.() -> Sequence<ResultRow> = {
+                        Events.selectAll().asSequence()
+                    }
+                    exposed.stream(rows = all) { rows -> rows.collect { error("stop") } }
+                }
+            }
+            shouldThrow<TimeoutCancellationException> {
+                withTimeout(SLOW_COLLECTOR) {
+                    val all: JdbcTransaction.() -> Sequence<ResultRow> = {
+                        Events.selectAll().asSequence()
+                    }
+                    exposed.stream(rows = all) { rows -> rows.collect { delay(SETTLED) } }
+                }
+            }
+            exposed.read { Events.selectAll().count() } shouldBe Outcome.Success(EVENTS.toLong())
         } finally {
             exposed.close()
             database.close()
