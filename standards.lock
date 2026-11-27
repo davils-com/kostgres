@@ -1,0 +1,220 @@
+{
+    "schemaVersion": 1,
+    "standards": [
+        {
+            "id": "github:brettwooldridge/hikaricp",
+            "reviewedOn": "2026-11-27",
+            "note": "Security review of 2026-11-27 for 1.0.0: SCRAM-SHA-256 is required and weaker methods refused, channel binding follows the TLS context, TLS 1.3 with host verification or a pinned key, uuidv7 keys, the sealed pgjdbc properties and socket factory, HikariCP from code only, Flyway without file or class path scanning, Exposed without a statement logger, foreign text shown through SafeText.",
+            "snapshot": {
+                "title": "brettwooldridge/hikaricp",
+                "revision": "v4.x",
+                "withdrawn": false,
+                "replacedBy": [],
+                "updatedBy": [],
+                "errata": {}
+            }
+        },
+        {
+            "id": "github:flyway/flyway",
+            "reviewedOn": "2026-11-27",
+            "note": "Security review of 2026-11-27 for 1.0.0: SCRAM-SHA-256 is required and weaker methods refused, channel binding follows the TLS context, TLS 1.3 with host verification or a pinned key, uuidv7 keys, the sealed pgjdbc properties and socket factory, HikariCP from code only, Flyway without file or class path scanning, Exposed without a statement logger, foreign text shown through SafeText.",
+            "snapshot": {
+                "title": "flyway/flyway",
+                "revision": "flyway-13.13.0",
+                "published": "2026-11-19",
+                "withdrawn": false,
+                "replacedBy": [],
+                "updatedBy": [],
+                "errata": {}
+            }
+        },
+        {
+            "id": "github:jetbrains/exposed",
+            "reviewedOn": "2026-11-27",
+            "note": "Security review of 2026-11-27 for 1.0.0: SCRAM-SHA-256 is required and weaker methods refused, channel binding follows the TLS context, TLS 1.3 with host verification or a pinned key, uuidv7 keys, the sealed pgjdbc properties and socket factory, HikariCP from code only, Flyway without file or class path scanning, Exposed without a statement logger, foreign text shown through SafeText.",
+            "snapshot": {
+                "title": "jetbrains/exposed",
+                "revision": "1.6.1",
+                "published": "2026-11-04",
+                "withdrawn": false,
+                "replacedBy": [],
+                "updatedBy": [],
+                "errata": {}
+            }
+        },
+        {
+            "id": "github:pgjdbc/pgjdbc",
+            "reviewedOn": "2026-11-27",
+            "note": "Security review of 2026-11-27 for 1.0.0: SCRAM-SHA-256 is required and weaker methods refused, channel binding follows the TLS context, TLS 1.3 with host verification or a pinned key, uuidv7 keys, the sealed pgjdbc properties and socket factory, HikariCP from code only, Flyway without file or class path scanning, Exposed without a statement logger, foreign text shown through SafeText.",
+            "snapshot": {
+                "title": "pgjdbc/pgjdbc",
+                "revision": "REL42.7.15",
+                "published": "2026-11-23",
+                "withdrawn": false,
+                "replacedBy": [],
+                "updatedBy": [],
+                "errata": {}
+            }
+        },
+        {
+            "id": "rfc:5802",
+            "reviewedOn": "2026-11-27",
+            "note": "Security review of 2026-11-27 for 1.0.0: SCRAM-SHA-256 is required and weaker methods refused, channel binding follows the TLS context, TLS 1.3 with host verification or a pinned key, uuidv7 keys, the sealed pgjdbc properties and socket factory, HikariCP from code only, Flyway without file or class path scanning, Exposed without a statement logger, foreign text shown through SafeText.",
+            "snapshot": {
+                "title": "Salted Challenge Response Authentication Mechanism (SCRAM) SASL and GSS-API Mechanisms",
+                "status": "PROPOSED STANDARD",
+                "published": "July 2010",
+                "withdrawn": false,
+                "replacedBy": [],
+                "updatedBy": [
+                    "RFC7677",
+                    "RFC9266"
+                ],
+                "errata": {
+                    "2640": "VERIFIED",
+                    "2651": "VERIFIED",
+                    "2652": "VERIFIED",
+                    "2689": "HELD",
+                    "3472": "REJECTED",
+                    "5271": "REPORTED",
+                    "5580": "REPORTED",
+                    "5882": "REJECTED"
+                }
+            }
+        },
+        {
+            "id": "rfc:5929",
+            "reviewedOn": "2026-11-27",
+            "note": "Security review of 2026-11-27 for 1.0.0: SCRAM-SHA-256 is required and weaker methods refused, channel binding follows the TLS context, TLS 1.3 with host verification or a pinned key, uuidv7 keys, the sealed pgjdbc properties and socket factory, HikariCP from code only, Flyway without file or class path scanning, Exposed without a statement logger, foreign text shown through SafeText.",
+            "snapshot": {
+                "title": "Channel Bindings for TLS",
+                "status": "PROPOSED STANDARD",
+                "published": "July 2010",
+                "withdrawn": false,
+                "replacedBy": [],
+                "updatedBy": [
+                    "RFC9266"
+                ],
+                "errata": {
+                    "9041": "REPORTED"
+                }
+            }
+        },
+        {
+            "id": "rfc:7677",
+            "reviewedOn": "2026-11-27",
+            "note": "Security review of 2026-11-27 for 1.0.0: SCRAM-SHA-256 is required and weaker methods refused, channel binding follows the TLS context, TLS 1.3 with host verification or a pinned key, uuidv7 keys, the sealed pgjdbc properties and socket factory, HikariCP from code only, Flyway without file or class path scanning, Exposed without a statement logger, foreign text shown through SafeText.",
+            "snapshot": {
+                "title": "SCRAM-SHA-256 and SCRAM-SHA-256-PLUS Simple Authentication and Security Layer (SASL) Mechanisms",
+                "status": "PROPOSED STANDARD",
+                "published": "November 2015",
+                "withdrawn": false,
+                "replacedBy": [],
+                "updatedBy": [
+                    "RFC9266"
+                ],
+                "errata": {}
+            }
+        },
+        {
+            "id": "rfc:8446",
+            "reviewedOn": "2026-11-27",
+            "note": "Security review of 2026-11-27 for 1.0.0: SCRAM-SHA-256 is required and weaker methods refused, channel binding follows the TLS context, TLS 1.3 with host verification or a pinned key, uuidv7 keys, the sealed pgjdbc properties and socket factory, HikariCP from code only, Flyway without file or class path scanning, Exposed without a statement logger, foreign text shown through SafeText.",
+            "snapshot": {
+                "title": "The Transport Layer Security (TLS) Protocol Version 1.3",
+                "status": "PROPOSED STANDARD",
+                "published": "August 2018",
+                "withdrawn": true,
+                "replacedBy": [
+                    "RFC9846"
+                ],
+                "updatedBy": [],
+                "errata": {
+                    "5483": "VERIFIED",
+                    "5627": "HELD",
+                    "5682": "HELD",
+                    "5717": "HELD",
+                    "5868": "VERIFIED",
+                    "5874": "HELD",
+                    "5976": "VERIFIED",
+                    "6120": "REJECTED",
+                    "6121": "REJECTED",
+                    "6122": "VERIFIED",
+                    "6123": "VERIFIED",
+                    "6124": "REJECTED",
+                    "6125": "HELD",
+                    "6126": "REJECTED",
+                    "6127": "REJECTED",
+                    "6128": "HELD",
+                    "6135": "HELD",
+                    "6136": "HELD",
+                    "6137": "REJECTED",
+                    "6138": "HELD",
+                    "6139": "VERIFIED",
+                    "6140": "HELD",
+                    "6141": "VERIFIED",
+                    "6142": "VERIFIED",
+                    "6143": "REJECTED",
+                    "6144": "REJECTED",
+                    "6145": "REJECTED",
+                    "6146": "VERIFIED",
+                    "6147": "HELD",
+                    "6148": "REJECTED",
+                    "6150": "REJECTED",
+                    "6151": "HELD",
+                    "6152": "REJECTED",
+                    "6204": "HELD",
+                    "6205": "HELD",
+                    "6401": "HELD",
+                    "6820": "HELD",
+                    "7003": "HELD",
+                    "7073": "HELD",
+                    "7250": "VERIFIED",
+                    "7303": "VERIFIED",
+                    "7620": "REJECTED",
+                    "7774": "VERIFIED",
+                    "8411": "REJECTED",
+                    "8423": "VERIFIED",
+                    "8794": "HELD",
+                    "8795": "VERIFIED",
+                    "8799": "VERIFIED",
+                    "8803": "VERIFIED"
+                }
+            }
+        },
+        {
+            "id": "rfc:9562",
+            "reviewedOn": "2026-11-27",
+            "note": "Security review of 2026-11-27 for 1.0.0: SCRAM-SHA-256 is required and weaker methods refused, channel binding follows the TLS context, TLS 1.3 with host verification or a pinned key, uuidv7 keys, the sealed pgjdbc properties and socket factory, HikariCP from code only, Flyway without file or class path scanning, Exposed without a statement logger, foreign text shown through SafeText.",
+            "snapshot": {
+                "title": "Universally Unique IDentifiers (UUIDs)",
+                "status": "PROPOSED STANDARD",
+                "published": "May 2024",
+                "withdrawn": false,
+                "replacedBy": [],
+                "updatedBy": [],
+                "errata": {
+                    "7929": "VERIFIED",
+                    "7931": "REPORTED",
+                    "7955": "VERIFIED",
+                    "7958": "VERIFIED",
+                    "8288": "VERIFIED",
+                    "8695": "VERIFIED"
+                }
+            }
+        },
+        {
+            "id": "unicode:ucd",
+            "reviewedOn": "2026-11-27",
+            "note": "Security review of 2026-11-27 for 1.0.0: SCRAM-SHA-256 is required and weaker methods refused, channel binding follows the TLS context, TLS 1.3 with host verification or a pinned key, uuidv7 keys, the sealed pgjdbc properties and socket factory, HikariCP from code only, Flyway without file or class path scanning, Exposed without a statement logger, foreign text shown through SafeText.",
+            "snapshot": {
+                "title": "Unicode Character Database",
+                "revision": "18.0.0",
+                "withdrawn": false,
+                "replacedBy": [],
+                "updatedBy": [],
+                "errata": {}
+            }
+        }
+    ]
+}
