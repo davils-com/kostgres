@@ -186,10 +186,12 @@ public interface Transaction {
     /**
      * Runs [block] with the JDBC connection of the transaction, for the modules of Kostgres that drive the
      * connection themselves. A `SQLException` thrown by [block] fails the transaction as a classified failure.
-     * The block must not commit, roll back, close or reconfigure the connection.
+     * The connection refuses with an [IllegalStateException] to commit, roll back other than to a savepoint, close,
+     * abort, unwrap or reconfigure itself, so the transaction stays in the hands of Kostgres.
      *
      * @param block the work on the connection; it runs on the dispatcher of the database.
      * @return the value of [block].
+     * @throws IllegalStateException if [block] calls one of the refused methods of the connection.
      * @since 1.0.0
      */
     @DavilsInternal

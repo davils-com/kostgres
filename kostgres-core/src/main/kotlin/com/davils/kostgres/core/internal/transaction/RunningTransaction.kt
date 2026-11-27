@@ -26,6 +26,7 @@ import com.davils.kostgres.core.failure.DatabaseFailure
 import com.davils.kostgres.core.failure.Phase
 import com.davils.kostgres.core.failure.UnsupportedReason
 import com.davils.kostgres.core.internal.driver.DriverOutcome
+import com.davils.kostgres.core.internal.session.GuardedConnection
 import com.davils.kostgres.core.internal.session.SessionApi
 import com.davils.kostgres.core.internal.statement.Collected
 import com.davils.kostgres.core.internal.statement.Cursor
@@ -150,8 +151,9 @@ internal class RunningTransaction(
         performed { session -> session.run { connection -> AdvisoryLocks.attempt(connection, key, mode) } }
 
     @DavilsInternal
+    @Suppress("MissingUseCall")
     override suspend fun <T> connection(block: (Connection) -> T): Outcome<T, DatabaseFailure> =
-        performed { session -> session.run(block) }
+        performed { session -> session.run { connection -> block(GuardedConnection.of(connection)) } }
 
     @DavilsInternal
     override fun consumedInput() {
