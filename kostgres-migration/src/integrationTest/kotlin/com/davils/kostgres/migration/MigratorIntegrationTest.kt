@@ -14,10 +14,13 @@
  * limitations under the License.
  */
 
+@file:OptIn(DavilsInternal::class)
+
 package com.davils.kostgres.migration
 
 import com.davils.kollect.core.health.Health
 import com.davils.kollect.core.health.ReasonCode
+import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kore.core.outcome.Outcome
 import com.davils.kore.core.outcome.getOrNull
 import com.davils.kostgres.core.credentials.Credentials
@@ -37,9 +40,17 @@ private const val PRICE_COLUMN: String =
 
 private val schemaOwner: Credentials = Credentials.Password(Roles.OWNER, SecretText.of(Roles.PASSWORD))
 
+private const val CREATE_EVENTS: String = "create table events (id bigint primary key)"
+private const val CREATE_DESCRIPTION: String = "create events"
+
 private fun source(second: String = "alter table events add column body text"): MigrationSource = inMemory {
-    sql(version = "1", description = "create events") { "create table events (id bigint primary key)" }
+    sql(version = "1", description = CREATE_DESCRIPTION) { CREATE_EVENTS }
     sql(version = "2", description = "add body") { second }
+}
+
+private inline fun <reified F : MigrationFailure> Outcome<*, MigrationFailure>.refusedAs(): F {
+    val failure = shouldBeInstanceOf<Outcome.Failure<MigrationFailure>>().failure
+    return failure.shouldBeInstanceOf<F>()
 }
 
 class MigratorIntegrationTest : FunSpec({
@@ -87,6 +98,51 @@ class MigratorIntegrationTest : FunSpec({
         }
     }
 
+    test("names a migration whose description changed or that the source lost") {
+        val name = server.createDatabase(owner = Roles.OWNER)
+        val database = TestDatabases.secured(this, server, name)
+        try {
+            database.migrator(source()) { this.owner = schemaOwner }.migrate()
+            val renamed = inMemory {
+                sql(version = "1", description = CREATE_DESCRIPTION) { CREATE_EVENTS }
+                sql(version = "2", description = "add the body") { "alter table events add column body text" }
+            }
+            val described = database.migrator(renamed) { this.owner = schemaOwner }
+            val plan = described.plan().shouldBeInstanceOf<Outcome.Success<Plan>>().value
+            plan.drifts.single().kind shouldBe DriftKind.Description
+            described.check() shouldBe Health.down(ReasonCode.StateMatched)
+            val shortened = inMemory {
+                sql(version = "1", description = CREATE_DESCRIPTION) { CREATE_EVENTS }
+            }
+            val lost = database.migrator(shortened) { this.owner = schemaOwner }
+            val lostPlan = lost.plan().shouldBeInstanceOf<Outcome.Success<Plan>>().value
+            lostPlan.drifts
+                .single()
+                .kind shouldBe DriftKind.Missing
+        } finally {
+            database.close()
+            server.dropDatabase(name)
+        }
+    }
+
+    test("reports a refusal of the engine that no statement caused") {
+        val name = server.createDatabase(owner = Roles.OWNER)
+        val database = TestDatabases.secured(this, server, name)
+        try {
+            val owned = database.migrator(source()) { this.owner = schemaOwner }
+            val dedicated = database.sessions.dedicated(schemaOwner)
+            dedicated.getOrNull()?.use { connection ->
+                connection.createStatement().use { created -> created.execute("create table stray (id bigint)") }
+            }
+            owned
+                .migrate()
+                .refusedAs<MigrationFailure.Engine>()
+        } finally {
+            database.close()
+            server.dropDatabase(name)
+        }
+    }
+
     test("reads exactly the named class path resources and reports a missing one") {
         val name = server.createDatabase(owner = Roles.OWNER)
         val database = TestDatabases.secured(this, server, name)
@@ -106,9 +162,7 @@ class MigratorIntegrationTest : FunSpec({
             price shouldBe Outcome.Success(1L)
             val missing = database.migrator(classpath(loader, listOf("db/V3__missing.sql"))).plan()
             missing
-                .shouldBeInstanceOf<Outcome.Failure<MigrationFailure>>()
-                .failure
-                .shouldBeInstanceOf<MigrationFailure.Source>()
+                .refusedAs<MigrationFailure.Source>()
         } finally {
             database.close()
             server.dropDatabase(name)

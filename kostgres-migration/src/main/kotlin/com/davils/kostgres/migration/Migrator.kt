@@ -156,14 +156,17 @@ public class Migrator internal constructor(
 
     private suspend fun sourced(): Outcome<List<Migration>, MigrationFailure> {
         val migrations = attempted { source.migrations() }
-        val listed = migrations.getOrNull() ?: return Outcome.Failure(sourceFailureOf(migrations.exceptionOrNull()))
+        return migrations.fold(onSuccess = ::unique, onFailure = ::unread)
+    }
+
+    private fun unique(listed: List<Migration>): Outcome<List<Migration>, MigrationFailure> {
         val versions = listed.map { migration -> migration.version }
         val isUnique = versions.distinct().size == versions.size
         return Outcome.Success(listed).takeIf { isUnique } ?: Outcome.Failure(MigrationFailure.Source(TWICE))
     }
 
-    private fun sourceFailureOf(failure: Throwable?): MigrationFailure =
-        MigrationFailure.Source(SafeText.text(failure?.message.orEmpty()))
+    private fun unread(failure: Throwable): Outcome<List<Migration>, MigrationFailure> =
+        Outcome.Failure(MigrationFailure.Source(SafeText.text(failure.message.orEmpty())))
 
     private companion object {
         private const val TWICE: String = "Two migrations of the source share a version"

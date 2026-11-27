@@ -20,6 +20,7 @@ package com.davils.kostgres.migration.internal
 
 import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kore.core.outcome.Outcome
+import com.davils.kore.core.outcome.flatMap
 import com.davils.kore.core.text.SafeText
 import com.davils.kostgres.core.Database
 import com.davils.kostgres.core.credentials.Credentials
@@ -61,14 +62,17 @@ internal class FlywayEngine(
     }
 
     fun migrated(timeSource: TimeSource): Outcome<Migrated, MigrationFailure> {
-        val drifts = flyway.validateWithResult().invalidMigrations.map(::driftOf)
-        if (drifts.isNotEmpty()) return Outcome.Failure(MigrationFailure.Drifted(drifts))
-        return attempt {
-            val started = timeSource.markNow()
-            val outputs = flyway.migrate().migrations
-            val applied = outputs.map { output -> Step(version = output.version, description = output.description) }
-            Migrated(applied = applied, version = currentVersion(), duration = started.elapsedNow())
+        val validated = attempt { flyway.validateWithResult().invalidMigrations.map(::driftOf) }
+        return validated.flatMap { drifts ->
+            Outcome.Failure(MigrationFailure.Drifted(drifts)).takeIf { drifts.isNotEmpty() } ?: applied(timeSource)
         }
+    }
+
+    private fun applied(timeSource: TimeSource): Outcome<Migrated, MigrationFailure> = attempt {
+        val started = timeSource.markNow()
+        val outputs = flyway.migrate().migrations
+        val applied = outputs.map { output -> Step(version = output.version, description = output.description) }
+        Migrated(applied = applied, version = currentVersion(), duration = started.elapsedNow())
     }
 
     private fun flywayOf(
@@ -107,18 +111,17 @@ internal class FlywayEngine(
 
     private fun currentVersion(): String? {
         val current = flyway.info().current() ?: return null
-        return current.version?.version
+        return current.version.version
     }
 
     private fun stepOf(info: MigrationInfo): Step {
-        val version = info.version?.version
-        return Step(version = version.orEmpty(), description = info.description)
+        val version = info.version.version
+        return Step(version = version, description = info.description)
     }
 
     private fun driftOf(invalid: ValidateOutput): Drift {
-        val details = invalid.errorDetails
-        val code = details?.errorCode?.toString().orEmpty()
-        return Drift(version = invalid.version.ifEmpty { null }, description = invalid.description, kind = kindOf(code))
+        val code = invalid.errorDetails.errorCode.toString()
+        return Drift(version = invalid.version, description = invalid.description, kind = kindOf(code))
     }
 
     private fun kindOf(code: String): DriftKind = KINDS[code] ?: DriftKind.Other
