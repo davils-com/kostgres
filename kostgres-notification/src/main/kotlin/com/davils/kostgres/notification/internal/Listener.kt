@@ -82,6 +82,7 @@ internal class Listener(
         val attached = mutableSetOf<Sink>()
         state.value = NotifierState.Listening
         var isAlive = changed(connection = connection, added = setOf(wakeup), removed = emptySet())
+        var isServed = false
         while (isAlive && registry.sinks.isNotEmpty()) {
             val wanted = registry.channels
             isAlive = changed(connection = connection, added = wanted - listening, removed = listening - wanted)
@@ -89,8 +90,9 @@ internal class Listener(
             listening += wanted
             greeted(attached)
             if (isAlive) isAlive = polled(listener)
+            isServed = isServed || isAlive
         }
-        return true
+        return isServed
     }
 
     private suspend fun changed(connection: Connection, added: Set<Identifier>, removed: Set<Identifier>): Boolean {
@@ -114,11 +116,7 @@ internal class Listener(
         val milliseconds = configuration.pollInterval.inWholeMilliseconds.toInt()
         val arrived = withContext(database.dispatcher) { contained { listener.getNotifications(milliseconds) } }
         val notifications = arrived.getOrNull() ?: return false
-        notifications.forEach { notification ->
-            val channel = Identifier(notification.name)
-            if (channel == wakeup) return@forEach
-            dispatched(Notification.Message(channel, notification.parameter, notification.pid))
-        }
+        messagesOf(notifications, wakeup).forEach(::dispatched)
         return true
     }
 

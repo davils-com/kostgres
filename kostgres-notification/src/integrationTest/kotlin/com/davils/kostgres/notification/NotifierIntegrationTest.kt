@@ -85,7 +85,8 @@ class NotifierIntegrationTest : FunSpec({
 
     test("lets a second subscription listen at once and reconnects after the connection was killed") {
         val name = server.createDatabase()
-        val database = TestDatabases.secured(this, server, name)
+        val reconnects = meterRegistry()
+        val database = TestDatabases.secured(this, server, name) { telemetry { meters = reconnects } }
         val scope = CoroutineScope(coroutineContext + Job())
         val notifier = database.notifier(scope) {
             pollInterval = 30.seconds
