@@ -151,6 +151,8 @@ style:
       - '**/migration/Step.kt'
       - '**/outbox/DeadLetter.kt'
       - '**/outbox/Delivery.kt'
+      - '**/paging/Keyset.kt'
+      - '**/paging/Page.kt'
       - '**/notification/Notification.kt'
   # The compiler rejects an explicit Unit return type as redundant under warnings as errors.
   OptionalUnit:
