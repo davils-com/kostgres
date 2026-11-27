@@ -41,10 +41,12 @@ class DatabaseIntegrationTest : FunSpec({
             database.connect().getOrNull()?.version shouldBe "18.6"
             database.transaction {
                 execute(statement("create table users (id bigint primary key, email text not null unique)")).bind()
-                execute(statement("insert into users values (:id, :email)") {
-                    long("id", 1)
-                    text("email", "a@example.com")
-                }).bind()
+                execute(
+                    statement("insert into users values (:id, :email)") {
+                        long("id", 1)
+                        text("email", "a@example.com")
+                    },
+                ).bind()
             } shouldBe Outcome.Success(1L)
             val emails = database.read {
                 query(statement("select email from users order by id")) { row -> row["email", SqlType.Text] }.bind()
@@ -67,7 +69,10 @@ class DatabaseIntegrationTest : FunSpec({
         val name = server.createDatabase()
         val database = TestDatabases.secured(this, server, name)
         try {
-            val slow = database.transaction({ statementTimeout = 100.milliseconds; lockTimeout = 50.milliseconds }) {
+            val slow = database.transaction({
+                statementTimeout = 100.milliseconds
+                lockTimeout = 50.milliseconds
+            }) {
                 execute(statement("select pg_sleep(1)")).bind()
             }
             val timeout = slow.shouldBeInstanceOf<Outcome.Failure<DatabaseFailure>>().failure
