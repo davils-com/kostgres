@@ -18,13 +18,16 @@ package com.davils.kostgres.core.internal.wiring
 
 import com.davils.kostgres.core.DatabaseConfiguration
 import com.davils.kostgres.core.endpoint.ServerAddress
+import com.davils.kostgres.core.internal.connector.ConnectObserver
 import com.davils.kostgres.core.internal.connector.Handshake
 import com.davils.kostgres.core.internal.connector.HostStatus
 import com.davils.kostgres.core.internal.connector.JdbcConnector
+import com.davils.kostgres.core.internal.connector.Observed
 import com.davils.kostgres.core.internal.connector.SealedDataSource
 import com.davils.kostgres.core.internal.credentials.CredentialsCache
 import com.davils.kostgres.core.internal.driver.DriverAddress
 import com.davils.kostgres.core.internal.driver.DriverProperties
+import com.davils.kostgres.core.internal.node.NodeNames
 import com.davils.kostgres.core.internal.pool.HikariSettings
 import com.davils.kostgres.core.internal.pool.JdbcPool
 import com.davils.kostgres.core.internal.pool.PoolApi
@@ -36,28 +39,39 @@ internal object DatabaseWiring {
         configuration: DatabaseConfiguration,
         credentials: CredentialsCache,
         scheduler: PoolScheduler,
+        observer: ConnectObserver,
     ): DatabaseSeams {
         HikariSettings.requireNoConfigurationFile()
         val isRoleRestricted = configuration.tenancy.mode != TenancyMode.Disabled
         val handshake = Handshake(isRoleRestricted = isRoleRestricted, isWritable = true)
-        val reading = Handshake(isRoleRestricted = isRoleRestricted, isWritable = false)
         val primary = connector(configuration, configuration.endpoint.addresses, handshake)
         val replicas = configuration.replicas.addresses.mapIndexed { index, address ->
+            val reading = Handshake(isRoleRestricted = isRoleRestricted, isWritable = false)
             val replica = connector(configuration, listOf(address), reading)
+            val observed = Observed(
+                node = NodeNames.replica(index),
+                observer = observer,
+                timeSource = configuration.telemetry.timeSource,
+                version = { reading.facts?.version },
+            )
             pooled(
-                name = "${configuration.name}-replica-${index + 1}",
+                name = "${configuration.name}-${NodeNames.replica(index)}",
                 configuration = configuration,
-                connector = replica,
-                credentials = credentials,
+                source = SealedDataSource(connector = replica, credentials = credentials, observed = observed),
                 scheduler = scheduler,
             )
         }
+        val observed = Observed(
+            node = NodeNames.PRIMARY,
+            observer = observer,
+            timeSource = configuration.telemetry.timeSource,
+            version = { handshake.facts?.version },
+        )
         return DatabaseSeams(
             primary = pooled(
                 name = configuration.name,
                 configuration = configuration,
-                connector = primary,
-                credentials = credentials,
+                source = SealedDataSource(connector = primary, credentials = credentials, observed = observed),
                 scheduler = scheduler,
             ),
             replicas = replicas,
@@ -82,11 +96,9 @@ internal object DatabaseWiring {
     private fun pooled(
         name: String,
         configuration: DatabaseConfiguration,
-        connector: JdbcConnector,
-        credentials: CredentialsCache,
+        source: SealedDataSource,
         scheduler: PoolScheduler,
     ): PoolApi {
-        val source = SealedDataSource(connector, credentials)
         val settings = HikariSettings.of(
             name = name,
             configuration = configuration.pool,

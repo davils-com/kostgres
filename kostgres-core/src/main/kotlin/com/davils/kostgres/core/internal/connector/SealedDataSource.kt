@@ -31,6 +31,7 @@ import javax.sql.DataSource
 internal class SealedDataSource(
     private val connector: ConnectorApi,
     private val credentials: CredentialsCache,
+    private val observed: Observed,
     private val overrides: Map<String, String> = emptyMap(),
 ) : DataSource {
     private val reported = MutableStateFlow(ConnectFailure.NONE)
@@ -41,11 +42,15 @@ internal class SealedDataSource(
 
     @Suppress("MissingUseCall")
     override fun getConnection(): Connection {
+        val mark = observed.timeSource.markNow()
         try {
             val current = credentials.usable ?: throw SQLException(NO_CREDENTIALS, UNABLE_TO_CONNECT)
-            return connector.connect(current, overrides)
+            val connection = connector.connect(current, overrides)
+            observed.observer.opened(observed.node, mark.elapsedNow(), observed.version().orEmpty())
+            return connection
         } catch (failed: SQLException) {
             reported.update { last -> ConnectFailure(sequence = last.sequence + 1, cause = failed) }
+            observed.observer.failed(observed.node, mark.elapsedNow(), failed)
             throw failed
         }
     }

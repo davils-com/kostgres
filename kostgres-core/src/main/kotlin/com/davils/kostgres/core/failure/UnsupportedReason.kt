@@ -84,6 +84,13 @@ public enum class UnsupportedReason {
     TokenWithoutTls,
 
     /**
+     * The work needs TLS, such as rotating the material of the TLS context, but the database has TLS switched off.
+     *
+     * @since 1.0.0
+     */
+    TlsDisabled,
+
+    /**
      * A query returned more rows than the most collected rows of `Limits`; such a result is read with a cursor.
      *
      * @since 1.0.0

@@ -16,14 +16,15 @@
 
 package com.davils.kostgres.fixture.database
 
+import com.davils.konnect.core.port.Port
 import com.davils.kostgres.core.Database
 import com.davils.kostgres.core.DatabaseBuilder
 import com.davils.kostgres.core.postgres
-import com.davils.kostgres.testing.pki.TestPki
 import com.davils.kostgres.fixture.server.PostgresServer
 import com.davils.kostgres.fixture.server.Roles
-import com.davils.konnect.core.port.Port
+import com.davils.kostgres.testing.pki.TestPki
 import com.davils.krypt.core.SecretText
+import com.davils.krypt.tls.TlsContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 
@@ -34,6 +35,7 @@ public object TestDatabases {
         scope: CoroutineScope,
         server: PostgresServer,
         database: String,
+        context: TlsContext = TestPki.shared.context(),
         configure: DatabaseBuilder.() -> Unit = {},
     ): Database = postgres(scope, Dispatchers.IO) {
         applicationName = APPLICATION
@@ -42,7 +44,7 @@ public object TestDatabases {
             port = Port(server.port)
             this.database = database
         }
-        tls { context = TestPki.shared.context() }
+        tls { this.context = context }
         credentials(Roles.APPLICATION, SecretText.of(Roles.PASSWORD))
         configure()
     }

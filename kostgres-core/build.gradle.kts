@@ -30,6 +30,8 @@ dependencies {
     api(libs.kore.core)
     api(libs.krypt.core)
     api(libs.krypt.tls)
+    api(libs.krypt.keystore)
+    api(libs.krypt.x509)
     api(libs.kontinuity.core)
     api(libs.kontinuity.retry)
     api(libs.kontinuity.circuit.breaker)

@@ -16,6 +16,7 @@
 
 package com.davils.kostgres.core.internal.node
 
+import com.davils.kore.core.failure.attempted
 import com.davils.kore.core.outcome.Outcome
 import com.davils.kore.core.outcome.getOrNull
 import com.davils.kostgres.core.internal.telemetry.Telemetry
@@ -23,6 +24,7 @@ import com.davils.kostgres.core.replica.Position
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import java.sql.Connection
+import java.sql.ResultSet
 import kotlin.coroutines.coroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -35,7 +37,7 @@ internal class ReplicaMonitor(
 ) {
     suspend fun run() {
         while (coroutineContext.isActive) {
-            check()
+            attempted { check() }
             delay(interval)
         }
     }
@@ -54,30 +56,41 @@ internal class ReplicaMonitor(
     }
 
     private fun statusOf(answer: Outcome<Replay, *>, head: Position?): NodeStatus = when (answer) {
-        is Outcome.Failure -> NodeStatus(isReachable = false)
+        is Outcome.Failure -> NodeStatus(isReachable = false, isChecked = true)
         is Outcome.Success -> standby(answer.value, head)
     }
 
     private fun standby(replay: Replay, head: Position?): NodeStatus {
-        val replayed = replay.position ?: return NodeStatus(isReachable = true, isReplica = false)
+        val replayed = replay.position ?: return NodeStatus(isReachable = true, isReplica = false, isChecked = true)
         val lag = head?.let { written -> (written.value - replayed.value).coerceAtLeast(0) }
-        return NodeStatus(isReachable = true, isReplica = true, replayed = replayed, lag = lag, delay = replay.delay)
+        return NodeStatus(
+            isReachable = true,
+            isReplica = true,
+            replayed = replayed,
+            lag = lag,
+            delay = replay.delay,
+            isChecked = true,
+        )
     }
 
     private fun headOf(connection: Connection): Position? = connection.createStatement().use { statement ->
         statement.executeQuery(PRIMARY_POSITION).use { rows ->
-            if (!rows.next()) return@use null
-            rows.getString(1)?.let(Position::parseOrNull)
+            val head = rows.takeIf { found -> found.next() }?.getString(1)
+            head?.let(Position::parseOrNull)
         }
     }
 
     private fun replayOf(connection: Connection): Replay = connection.createStatement().use { statement ->
         statement.executeQuery(REPLAY_POSITION).use { rows ->
-            if (!rows.next()) return@use Replay(null, null)
-            val position = rows.getString(1)?.let(Position::parseOrNull)
-            val milliseconds = rows.getLong(2).takeUnless { rows.wasNull() }
-            Replay(position, milliseconds?.milliseconds)
+            val found = rows.takeIf { answered -> answered.next() }
+            found?.let(::replayIn) ?: Replay(position = null, delay = null)
         }
+    }
+
+    private fun replayIn(rows: ResultSet): Replay {
+        val position = rows.getString(1)?.let(Position::parseOrNull)
+        val milliseconds = rows.getLong(2).takeUnless { rows.wasNull() }
+        return Replay(position = position, delay = milliseconds?.milliseconds)
     }
 
     private data class Replay(val position: Position?, val delay: Duration?)
@@ -85,8 +98,8 @@ internal class ReplicaMonitor(
     companion object {
         const val PRIMARY_POSITION: String = "select pg_current_wal_lsn()::text"
         const val REPLAY_POSITION: String =
-            "select case when pg_is_in_recovery() then pg_last_wal_replay_lsn()::text " +
-                "end, case when pg_is_in_recovery() then (extract(epoch from now() - pg_last_xact_replay_timestamp()) " +
-                "* 1000)::bigint end"
+            "select case when pg_is_in_recovery() then pg_last_wal_replay_lsn()::text end, " +
+                "case when pg_is_in_recovery() then " +
+                "(extract(epoch from now() - pg_last_xact_replay_timestamp()) * 1000)::bigint end"
     }
 }

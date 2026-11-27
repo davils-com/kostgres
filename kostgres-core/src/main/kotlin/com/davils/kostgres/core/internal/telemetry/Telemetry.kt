@@ -21,10 +21,12 @@ import com.davils.kollect.core.trace.SpanKind
 import com.davils.kollect.core.trace.SpanOutcome
 import com.davils.konfetti.core.publish.Emitter
 import com.davils.kostgres.core.failure.DatabaseFailure
+import com.davils.kostgres.core.failure.FailureClass
 import com.davils.kostgres.core.internal.pool.PoolGauges
 import com.davils.kostgres.core.telemetry.DatabaseEvent
 import com.davils.kostgres.core.telemetry.TelemetryConfiguration
 import kotlin.time.Duration
+import kotlin.time.DurationUnit
 
 internal class Telemetry(
     private val database: String,
@@ -33,77 +35,82 @@ internal class Telemetry(
 ) {
     private val meters: Meters? = configuration.meters?.let(::Meters)
     private val emitter: Emitter<DatabaseEvent>? = configuration.events?.let { bus ->
-        Emitter(
-            bus,
-            DatabaseEvent.TOPIC,
-        )
+        Emitter(bus, DatabaseEvent.TOPIC)
     }
 
     val isStatementTraced: Boolean get() = configuration.isStatementTraced
 
     fun transaction(operation: String, isReadOnly: Boolean): Span {
         val span = configuration.tracer.start(operation, SpanKind.Client)
-        span.attribute(SYSTEM, POSTGRESQL)
-        span.attribute(NAMESPACE, database)
-        span.attribute(OPERATION, operation)
-        span.attribute(ACCESS, kindOf(isReadOnly))
-        span.attribute(SERVER, server)
+        span.attribute(key = SYSTEM, value = POSTGRESQL)
+        span.attribute(key = NAMESPACE, value = database)
+        span.attribute(key = OPERATION, value = operation)
+        span.attribute(key = ACCESS, value = kindOf(isReadOnly))
+        span.attribute(key = SERVER, value = server)
         return span
     }
 
     fun statement(kind: String): Span? {
         if (!configuration.isStatementTraced) return null
         val span = configuration.tracer.start(STATEMENT_SPAN, SpanKind.Client)
-        span.attribute(SYSTEM, POSTGRESQL)
-        span.attribute(SUMMARY, kind)
+        span.attribute(key = SYSTEM, value = POSTGRESQL)
+        span.attribute(key = SUMMARY, value = kind)
         return span
     }
 
     fun ended(span: Span, failure: DatabaseFailure?) {
         if (failure == null) return span.end(SpanOutcome.Ok)
-        span.attribute(FAILURE, failure.toString())
+        span.attribute(key = FAILURE, value = failure.toString())
         span.end(SpanOutcome.Error)
     }
 
     fun finished(operation: String, isReadOnly: Boolean, failure: DatabaseFailure?, duration: Duration) {
         val kind = kindOf(isReadOnly)
         val outcome = outcomeOf(failure)
-        meters?.transactions?.with(database, kind, outcome)?.increment()
-        meters?.duration?.with(database, kind, outcome)?.record(duration)
+        meters?.run {
+            transactions.with(database, kind, outcome).increment()
+            this.duration.with(database, kind, outcome).record(duration)
+        }
         val threshold = configuration.slowTransaction ?: return
         if (duration <= threshold) return
-        meters?.slow?.with(database)?.increment()
+        meters?.run { slow.with(database).increment() }
         emit { DatabaseEvent.SlowTransaction(database, operation, duration) }
     }
 
     fun retried() {
-        meters?.retries?.with(database)?.increment()
+        meters?.run { retries.with(database).increment() }
     }
 
     fun waited(node: String, duration: Duration) {
-        meters?.borrowWait?.with(database, node)?.record(duration)
+        meters?.run { borrowWait.with(database, node).record(duration) }
+    }
+
+    fun opened(node: String, duration: Duration, version: String) {
+        meters?.run { connects.with(database, node, OPENED).record(duration) }
+        emit { DatabaseEvent.Connected(database = database, node = node, serverVersion = version) }
+    }
+
+    fun unopened(node: String, duration: Duration, failure: DatabaseFailure) {
+        meters?.run { connects.with(database, node, FAILED).record(duration) }
+        emit { DatabaseEvent.ConnectFailed(database = database, node = node, failure = failure) }
     }
 
     fun discarded(node: String, failure: DatabaseFailure?) {
-        meters?.discarded?.with(database, node)?.increment()
+        meters?.run { discarded.with(database, node).increment() }
         emit { DatabaseEvent.ConnectionDiscarded(database, node, failure) }
     }
 
     fun fellBack() {
-        meters?.fallbacks?.with(database)?.increment()
+        meters?.run { fallbacks.with(database).increment() }
     }
 
     fun rotated(isRefused: Boolean) {
-        meters?.rotations?.with(database, isRefused.toString())?.increment()
+        meters?.run { rotations.with(database, isRefused.toString()).increment() }
         emit { DatabaseEvent.CredentialsRotated(database, isRefused) }
     }
 
-    fun connected(version: String) {
-        emit { DatabaseEvent.Connected(database, version) }
-    }
-
-    fun unreachable(failure: DatabaseFailure) {
-        emit { DatabaseEvent.ConnectFailed(database, failure) }
+    fun tlsRotated() {
+        emit { DatabaseEvent.TlsRotated(database) }
     }
 
     fun replica(node: String, isServing: Boolean) {
@@ -129,9 +136,14 @@ internal class Telemetry(
         }
     }
 
-    fun lags(lags: () -> Map<String, Long?>) {
+    fun lags(lags: () -> Map<String, Long?>, delays: () -> Map<String, Duration?>) {
         meters?.lag {
             lags().forEach { (node, lag) -> lag?.let { bytes -> observe(bytes.toDouble(), database, node) } }
+        }
+        meters?.delay {
+            delays().forEach { (node, delay) ->
+                delay?.let { behind -> observe(behind.toDouble(DurationUnit.SECONDS), database, node) }
+            }
         }
     }
 
@@ -144,15 +156,17 @@ internal class Telemetry(
         return WRITE
     }
 
-    private fun outcomeOf(failure: DatabaseFailure?): String = when (failure) {
-        null -> COMMITTED
+    private fun outcomeOf(failure: DatabaseFailure?): String {
+        if (failure == null) return COMMITTED
+        return when (failure.classification) {
+            FailureClass.Uncertain -> UNCERTAIN
+            FailureClass.Transient, FailureClass.Permanent -> rejectedOrFailed(failure)
+        }
+    }
 
-        is DatabaseFailure.Rejected -> REJECTED
-
-        is DatabaseFailure.Server, is DatabaseFailure.Connection, is DatabaseFailure.Timeout, is DatabaseFailure.Tls,
-        is DatabaseFailure.Unsupported, is DatabaseFailure.Incompatible, is DatabaseFailure.Invalid,
-        DatabaseFailure.NoReplica, DatabaseFailure.NoTenant, DatabaseFailure.ForeignTenant, DatabaseFailure.Closed,
-        -> FAILED
+    private fun rejectedOrFailed(failure: DatabaseFailure): String {
+        if (failure is DatabaseFailure.Rejected) return REJECTED
+        return FAILED
     }
 
     private companion object {
@@ -168,8 +182,10 @@ internal class Telemetry(
         private const val READ: String = "read"
         private const val WRITE: String = "write"
         private const val COMMITTED: String = "committed"
+        private const val UNCERTAIN: String = "uncertain"
         private const val FAILED: String = "failed"
         private const val REJECTED: String = "rejected"
+        private const val OPENED: String = "opened"
         private const val IN_USE: String = "in_use"
         private const val IDLE: String = "idle"
         private const val OPEN: String = "open"

@@ -16,6 +16,9 @@
 
 package com.davils.kostgres.core
 
+import com.davils.kostgres.core.internal.connector.ConnectObserver
+import com.davils.kostgres.core.internal.credentials.CredentialsCache
+import com.davils.kostgres.core.internal.pool.PoolScheduler
 import com.davils.kostgres.core.internal.wiring.DatabaseWiring
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -49,7 +52,13 @@ public fun postgres(
     val builder = DatabaseBuilder()
     builder.configure()
     val configuration = builder.build()
-    return Database(configuration = configuration, parent = scope, dispatcher = dispatcher) { credentials, scheduler ->
-        DatabaseWiring.seams(configuration = configuration, credentials = credentials, scheduler = scheduler)
+    val seams = { credentials: CredentialsCache, scheduler: PoolScheduler, observer: ConnectObserver ->
+        DatabaseWiring.seams(
+            configuration = configuration,
+            credentials = credentials,
+            scheduler = scheduler,
+            observer = observer,
+        )
     }
+    return Database(configuration = configuration, parent = scope, dispatcher = dispatcher, seamsOf = seams)
 }

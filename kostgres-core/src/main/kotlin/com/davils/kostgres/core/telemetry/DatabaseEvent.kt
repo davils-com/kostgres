@@ -23,6 +23,8 @@ import kotlin.time.Duration
 
 private const val HASH_FACTOR: Int = 31
 
+private const val NO_FAILURE: String = "none"
+
 /**
  * What happened to a database, published on the bus of its telemetry under [TOPIC] while the topic has consumers.
  *
@@ -40,35 +42,47 @@ public sealed interface DatabaseEvent : Event {
     public val database: String
 
     /**
-     * The database reached its primary and checked it.
+     * A pool of the database opened a new connection and its handshake accepted the server and the role.
      *
      * @property database the name of the database.
+     * @property node the node of the connection, `primary` or `replica-1` and so on.
      * @property serverVersion the version of PostgreSQL, such as `18.1`.
      * @since 1.0.0
      */
-    public class Connected(override val database: String, public val serverVersion: String) : DatabaseEvent {
-        override fun equals(other: Any?): Boolean =
-            other is Connected && other.database == database && other.serverVersion == serverVersion
+    public class Connected(
+        override val database: String,
+        public val node: String,
+        public val serverVersion: String,
+    ) : DatabaseEvent {
+        override fun equals(other: Any?): Boolean = other is Connected &&
+            other.database == database &&
+            other.node == node &&
+            other.serverVersion == serverVersion
 
-        override fun hashCode(): Int = database.hashCode() * HASH_FACTOR + serverVersion.hashCode()
+        override fun hashCode(): Int = listOf(database, node, serverVersion).hashCode()
 
-        override fun toString(): String = "Connected(database=$database, serverVersion=$serverVersion)"
+        override fun toString(): String = "Connected(database=$database, node=$node, serverVersion=$serverVersion)"
     }
 
     /**
-     * The database could not reach or accept its primary.
+     * A pool of the database could not open a connection, or its handshake refused the server or the role.
      *
      * @property database the name of the database.
+     * @property node the node of the connection, `primary` or `replica-1` and so on.
      * @property failure why.
      * @since 1.0.0
      */
-    public class ConnectFailed(override val database: String, public val failure: DatabaseFailure) : DatabaseEvent {
+    public class ConnectFailed(
+        override val database: String,
+        public val node: String,
+        public val failure: DatabaseFailure,
+    ) : DatabaseEvent {
         override fun equals(other: Any?): Boolean =
-            other is ConnectFailed && other.database == database && other.failure == failure
+            other is ConnectFailed && other.database == database && other.node == node && other.failure == failure
 
-        override fun hashCode(): Int = database.hashCode() * HASH_FACTOR + failure.hashCode()
+        override fun hashCode(): Int = listOf(database, node, failure).hashCode()
 
-        override fun toString(): String = "ConnectFailed(database=$database, failure=$failure)"
+        override fun toString(): String = "ConnectFailed(database=$database, node=$node, failure=$failure)"
     }
 
     /**
@@ -92,7 +106,8 @@ public sealed interface DatabaseEvent : Event {
 
         override fun hashCode(): Int = listOf(database, node, failure).hashCode()
 
-        override fun toString(): String = "ConnectionDiscarded(database=$database, node=$node, failure=$failure)"
+        override fun toString(): String =
+            "ConnectionDiscarded(database=$database, node=$node, failure=${failure ?: NO_FAILURE})"
     }
 
     /**
@@ -180,6 +195,21 @@ public sealed interface DatabaseEvent : Event {
 
         override fun toString(): String =
             "SlowTransaction(database=$database, operation=$operation, duration=$duration)"
+    }
+
+    /**
+     * The identities or the trust anchors of the TLS context were rotated, and every pooled connection is replaced as
+     * it is returned.
+     *
+     * @property database the name of the database.
+     * @since 1.0.0
+     */
+    public class TlsRotated(override val database: String) : DatabaseEvent {
+        override fun equals(other: Any?): Boolean = other is TlsRotated && other.database == database
+
+        override fun hashCode(): Int = database.hashCode()
+
+        override fun toString(): String = "TlsRotated(database=$database)"
     }
 
     /**

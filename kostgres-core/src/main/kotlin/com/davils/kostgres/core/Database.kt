@@ -27,11 +27,13 @@ import com.davils.kore.core.outcome.map
 import com.davils.kore.core.validation.Validatable
 import com.davils.kostgres.core.failure.DatabaseFailure
 import com.davils.kostgres.core.failure.UnsupportedReason
+import com.davils.kostgres.core.internal.connector.ConnectObserver
 import com.davils.kostgres.core.internal.credentials.CredentialsCache
 import com.davils.kostgres.core.internal.driver.FailureClassifier
 import com.davils.kostgres.core.internal.lock.Election
 import com.davils.kostgres.core.internal.lock.SessionLocks
 import com.davils.kostgres.core.internal.node.Node
+import com.davils.kostgres.core.internal.node.NodeNames
 import com.davils.kostgres.core.internal.node.NodeQueries
 import com.davils.kostgres.core.internal.node.NodeStatus
 import com.davils.kostgres.core.internal.node.ReplicaMonitor
@@ -40,6 +42,7 @@ import com.davils.kostgres.core.internal.pool.ConnectionPool
 import com.davils.kostgres.core.internal.pool.PoolApi
 import com.davils.kostgres.core.internal.pool.PoolScheduler
 import com.davils.kostgres.core.internal.resilience.Guard
+import com.davils.kostgres.core.internal.telemetry.ConnectionReporter
 import com.davils.kostgres.core.internal.telemetry.Telemetry
 import com.davils.kostgres.core.internal.tenancy.Tenancy
 import com.davils.kostgres.core.internal.transaction.CancelEscalation
@@ -54,6 +57,8 @@ import com.davils.kostgres.core.transaction.Commit
 import com.davils.kostgres.core.transaction.Transaction
 import com.davils.kostgres.core.transaction.TransactionOptions
 import com.davils.kostgres.core.transaction.TransactionOptionsBuilder
+import com.davils.krypt.keystore.Identity
+import com.davils.krypt.x509.path.TrustAnchor
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -68,6 +73,8 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
 
 /**
  * A PostgreSQL database: a primary, its replicas and their pools, built by [postgres].
@@ -85,7 +92,7 @@ public class Database internal constructor(
     public val configuration: DatabaseConfiguration,
     parent: CoroutineScope,
     private val dispatcher: CoroutineDispatcher,
-    seamsOf: (CredentialsCache, PoolScheduler) -> DatabaseSeams,
+    seamsOf: (CredentialsCache, PoolScheduler, ConnectObserver) -> DatabaseSeams,
 ) : Transactions,
     HealthIndicator,
     AutoCloseable {
@@ -109,11 +116,16 @@ public class Database internal constructor(
         onRotated = ::rotated,
     )
     private val scheduler = PoolScheduler(scope, dispatcher, configuration.telemetry.timeSource)
-    private val seams: DatabaseSeams = seamsOf(credentials, scheduler)
-    private val primary = Node(name = PRIMARY, pool = poolOf(seams.primary), isPrimary = true, initial = NodeStatus())
+    private val seams: DatabaseSeams = seamsOf(credentials, scheduler, ConnectionReporter(telemetry, classifier))
+    private val primary = Node(
+        name = NodeNames.PRIMARY,
+        pool = poolOf(seams.primary),
+        isPrimary = true,
+        initial = NodeStatus(),
+    )
     private val replicas: List<Node> = seams.replicas.mapIndexed { index, api ->
         Node(
-            name = "$REPLICA${index + 1}",
+            name = NodeNames.replica(index),
             pool = poolOf(api),
             isPrimary = false,
             initial = NodeStatus(isReachable = false),
@@ -157,16 +169,17 @@ public class Database internal constructor(
     init {
         scope.launch { credentials.renewing() }
         telemetry.pools { (listOf(primary) + replicas).associate { node -> node.name to node.pool.gauges() } }
-        telemetry.lags { replicas.associate { node -> node.name to node.status.value.lag } }
-        if (replicas.isNotEmpty()) {
-            val monitor = ReplicaMonitor(
-                router = router,
-                queries = queries,
-                telemetry = telemetry,
-                interval = configuration.replicas.checkInterval,
-            )
-            scope.launch { monitor.run() }
-        }
+        telemetry.lags(
+            lags = { replicas.associate { node -> node.name to node.status.value.lag } },
+            delays = { replicas.associate { node -> node.name to node.status.value.delay } },
+        )
+        val monitor = ReplicaMonitor(
+            router = router,
+            queries = queries,
+            telemetry = telemetry,
+            interval = configuration.replicas.checkInterval,
+        )
+        scope.launch { monitor.run() }
     }
 
     /**
@@ -189,13 +202,35 @@ public class Database internal constructor(
     private fun reachedServer(): Outcome<ServerInfo, DatabaseFailure> {
         val version = seams.handshake.facts?.version ?: UNKNOWN_VERSION
         mutableState.compareAndSet(expect = DatabaseState.Created, update = DatabaseState.Ready)
-        telemetry.connected(version)
         return Outcome.Success(ServerInfo(version))
     }
 
-    private fun unreachable(failure: DatabaseFailure): Outcome<ServerInfo, DatabaseFailure> {
-        telemetry.unreachable(failure)
-        return Outcome.Failure(failure)
+    private fun unreachable(failure: DatabaseFailure): Outcome<ServerInfo, DatabaseFailure> = Outcome.Failure(failure)
+
+    /**
+     * Rotates the identities, the trust anchors or both of the TLS context of the database and replaces every pooled
+     * connection as it is returned, so new connections hand over the new client certificate and trust only the new
+     * anchors at once. A connection that is in use finishes its work first.
+     *
+     * @param identities the new client identities, or `null` to keep them.
+     * @param anchors the new trust anchors, or `null` to keep them.
+     * @return nothing; `Unsupported` for a database without TLS; `Closed` after [close].
+     * @throws IllegalArgumentException if a limit of the TLS configuration of krypt is exceeded.
+     * @throws IllegalStateException if the key of an identity was destroyed.
+     * @since 1.0.0
+     */
+    public suspend fun rotateTls(
+        identities: List<Identity>? = null,
+        anchors: List<TrustAnchor>? = null,
+    ): Outcome<Unit, DatabaseFailure> {
+        val refusal = rotationRefusal()
+        if (refusal != null) return Outcome.Failure(refusal)
+        val context = checkNotNull(configuration.tls.context)
+        context.rotate(identities = identities, anchors = anchors)
+        primary.pool.retire()
+        replicas.forEach { replica -> replica.pool.retire() }
+        telemetry.tlsRotated()
+        return Outcome.Success(Unit)
     }
 
     override suspend fun <T> transaction(
@@ -312,11 +347,29 @@ public class Database internal constructor(
 
     override suspend fun check(): Health {
         val isClosed = mutableState.value == DatabaseState.Closed
-        if (isClosed || !primary.isReachable) return Health.down(reasonOf(isClosed))
+        val expiry = certificateExpiry()
+        val isExpired = expiry != null && expiry <= configuration.telemetry.clock.now()
+        if (isClosed || isExpired || !primary.isReachable) return Health.down(reasonOf(isClosed))
         val breaker = guard.breaker
         val isBreakerOpen = breaker != null && !breaker.state.isPermitting
-        val isReplicaShort = replicas.any { replica -> !router.isServing(replica.status.value) }
-        return Health.degraded(ReasonCode.StateMatched).takeIf { isBreakerOpen || isReplicaShort } ?: Health.Up
+        val isReplicaShort = replicas.any { replica -> isShort(replica.status.value) }
+        val isExpiring = expiry != null && expiry - EXPIRY_WARNING <= configuration.telemetry.clock.now()
+        val isDegraded = isBreakerOpen || isReplicaShort || isExpiring
+        return Health.degraded(ReasonCode.StateMatched).takeIf { isDegraded } ?: Health.Up
+    }
+
+    private fun rotationRefusal(): DatabaseFailure? {
+        if (mutableState.value == DatabaseState.Closed) return DatabaseFailure.Closed
+        val isTls = configuration.tls.isEnabled && configuration.tls.context != null
+        return DatabaseFailure.Unsupported(UnsupportedReason.TlsDisabled).takeUnless { isTls }
+    }
+
+    private fun isShort(status: NodeStatus): Boolean = status.isChecked && !router.isServing(status)
+
+    private fun certificateExpiry(): Instant? {
+        val context = configuration.tls.context?.takeIf { configuration.tls.isEnabled } ?: return null
+        val certificates = context.keyManager.identities.map { identity -> identity.certificate }
+        return certificates.minOfOrNull { certificate -> certificate.notAfter }
     }
 
     private fun reasonOf(isClosed: Boolean): ReasonCode {
@@ -411,8 +464,7 @@ public class Database internal constructor(
     }
 
     private companion object {
-        private const val PRIMARY: String = "primary"
-        private const val REPLICA: String = "replica-"
+        private val EXPIRY_WARNING: Duration = 14.days
         private const val UNKNOWN_VERSION: String = "unknown"
         private const val VALIDATION_SECONDS: Int = 5
     }

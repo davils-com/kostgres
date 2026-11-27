@@ -25,10 +25,21 @@ internal class NodeStatus(
     val replayed: Position? = null,
     val lag: Long? = null,
     val delay: Duration? = null,
+    val isChecked: Boolean = false,
 ) {
-    fun reachable(isReachable: Boolean): NodeStatus =
-        NodeStatus(isReachable = isReachable, isReplica = isReplica, replayed = replayed, lag = lag, delay = delay)
+    fun reachable(isReachable: Boolean): NodeStatus = NodeStatus(
+        isReachable = isReachable,
+        isReplica = isReplica,
+        replayed = replayed,
+        lag = lag,
+        delay = delay,
+        isChecked = isChecked,
+    )
 
-    override fun toString(): String =
-        "NodeStatus(isReachable=$isReachable, isReplica=$isReplica, replayed=$replayed, lag=$lag, delay=$delay)"
+    override fun toString(): String = "NodeStatus(isReachable=$isReachable, isReplica=$isReplica, " +
+        "replayed=${replayed ?: NONE}, lag=${lag ?: NONE}, delay=${delay ?: NONE}, isChecked=$isChecked)"
+
+    private companion object {
+        private const val NONE: String = "unknown"
+    }
 }

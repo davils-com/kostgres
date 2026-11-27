@@ -75,7 +75,7 @@ class LockIntegrationTest : FunSpec({
             secondState.value shouldBe Leadership.Candidate
             firstScope.cancel()
             withTimeout(SETTLED) { secondState.first { state -> state == Leadership.Leader } }
-            firstState.value shouldBe Leadership.Resigned
+            withTimeout(SETTLED) { firstState.first { state -> state == Leadership.Resigned } }
         } finally {
             firstScope.cancel()
             secondScope.cancel()
