@@ -14,24 +14,32 @@
  * limitations under the License.
  */
 
+@file:OptIn(DavilsInternal::class)
+
 package com.davils.kostgres.core
 
 import com.davils.kollect.core.health.Health
 import com.davils.kollect.core.health.HealthIndicator
-import com.davils.kollect.core.health.ReasonCode
 import com.davils.kontinuity.core.Environment
 import com.davils.kontinuity.core.environment
+import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kore.core.dsl.ValidatingBuilder
+import com.davils.kore.core.failure.contained
+import com.davils.kore.core.failure.rethrowIfFatal
 import com.davils.kore.core.outcome.Outcome
 import com.davils.kore.core.outcome.map
 import com.davils.kore.core.validation.Validatable
+import com.davils.kostgres.core.credentials.Credentials
 import com.davils.kostgres.core.failure.DatabaseFailure
+import com.davils.kostgres.core.failure.Phase
 import com.davils.kostgres.core.failure.UnsupportedReason
 import com.davils.kostgres.core.internal.connector.ConnectObserver
 import com.davils.kostgres.core.internal.credentials.CredentialsCache
 import com.davils.kostgres.core.internal.driver.FailureClassifier
+import com.davils.kostgres.core.internal.driver.JdbcFailures
 import com.davils.kostgres.core.internal.lock.Election
 import com.davils.kostgres.core.internal.lock.SessionLocks
+import com.davils.kostgres.core.internal.node.HealthJudge
 import com.davils.kostgres.core.internal.node.Node
 import com.davils.kostgres.core.internal.node.NodeNames
 import com.davils.kostgres.core.internal.node.NodeQueries
@@ -62,6 +70,7 @@ import com.davils.krypt.x509.path.TrustAnchor
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,10 +80,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.sql.Connection
+import java.sql.SQLException
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.days
-import kotlin.time.Instant
 
 /**
  * A PostgreSQL database: a primary, its replicas and their pools, built by [postgres].
@@ -85,13 +95,23 @@ import kotlin.time.Instant
  * closed or while its primary cannot be reached, degraded while its circuit breaker is open or a replica serves no
  * reads, and never degrades while it is idle.
  *
- * @property configuration the description the database was built from.
  * @since 1.0.0
  */
 public class Database internal constructor(
+    /**
+     * The description the database was built from.
+     *
+     * @since 1.0.0
+     */
     public val configuration: DatabaseConfiguration,
     parent: CoroutineScope,
-    private val dispatcher: CoroutineDispatcher,
+    /**
+     * The dispatcher every blocking call of the driver runs on, for the modules of Kostgres that drive a connection
+     * themselves.
+     *
+     * @since 1.0.0
+     */
+    @property:DavilsInternal public val dispatcher: CoroutineDispatcher,
     seamsOf: (CredentialsCache, PoolScheduler, ConnectObserver) -> DatabaseSeams,
 ) : Transactions,
     HealthIndicator,
@@ -140,6 +160,14 @@ public class Database internal constructor(
     private val resilience = resilienceEnvironment()
     private val guard = Guard(configuration.resilience, configuration.name, resilience)
     private val queries = NodeQueries(dispatcher, classifier)
+    private val health = HealthJudge(
+        primary = primary,
+        replicas = replicas,
+        router = router,
+        breaker = guard.breaker,
+        tls = configuration.tls.context?.takeIf { configuration.tls.isEnabled },
+        clock = configuration.telemetry.clock,
+    )
     private val locks = SessionLocks(
         primary = primary,
         dispatcher = dispatcher,
@@ -316,6 +344,47 @@ public class Database internal constructor(
     }
 
     /**
+     * Opens a connection of its own on the primary through the sealed driver path, outside of every pool, for the
+     * modules of Kostgres that hold a session for long, such as the listener of notifications or the migrator. The
+     * connection passes the same handshake as every other one; the caller owns it and closes it.
+     *
+     * @param credentials the credentials to log in with, such as those of the owner of the schema, or `null` for the
+     *   credentials of the database.
+     * @return the connection; `Unsupported` behind a pooler in transaction mode, which keeps no session; `Closed`
+     *   after [close]; or why the connection could not be opened.
+     * @since 1.0.0
+     */
+    @DavilsInternal
+    @Suppress("MissingUseCall")
+    public suspend fun dedicated(credentials: Credentials? = null): Outcome<Connection, DatabaseFailure> {
+        val refusal = sessionRefusal()
+        if (refusal != null) return Outcome.Failure(refusal)
+        val login = credentials ?: this.credentials.current()
+        val connector = checkNotNull(seams.connector)
+        val opened = withContext(NonCancellable + dispatcher) { contained { connector.connect(login) } }
+        return opened.fold(onSuccess = { connection -> Outcome.Success(connection) }, onFailure = ::unopened)
+    }
+
+    /**
+     * Classifies a failure of the driver as every call of the database does, for the modules of Kostgres that drive
+     * a connection themselves.
+     *
+     * @param exception the failure of the driver.
+     * @param phase where the failure happened.
+     * @return the failure.
+     * @since 1.0.0
+     */
+    @DavilsInternal
+    public fun failureOf(exception: SQLException, phase: Phase): DatabaseFailure =
+        classifier.classify(JdbcFailures.of(exception), phase)
+
+    private fun unopened(failure: Throwable): Outcome<Connection, DatabaseFailure> {
+        failure.rethrowIfFatal()
+        if (failure !is SQLException) throw failure
+        return Outcome.Failure(failureOf(failure, Phase.Connect))
+    }
+
+    /**
      * Waits until every connection of every pool was returned, such as during a graceful shutdown after the work
      * that uses the database was stopped.
      *
@@ -345,36 +414,12 @@ public class Database internal constructor(
         telemetry.closed()
     }
 
-    override suspend fun check(): Health {
-        val isClosed = mutableState.value == DatabaseState.Closed
-        val expiry = certificateExpiry()
-        val isExpired = expiry != null && expiry <= configuration.telemetry.clock.now()
-        if (isClosed || isExpired || !primary.isReachable) return Health.down(reasonOf(isClosed))
-        val breaker = guard.breaker
-        val isBreakerOpen = breaker != null && !breaker.state.isPermitting
-        val isReplicaShort = replicas.any { replica -> isShort(replica.status.value) }
-        val isExpiring = expiry != null && expiry - EXPIRY_WARNING <= configuration.telemetry.clock.now()
-        val isDegraded = isBreakerOpen || isReplicaShort || isExpiring
-        return Health.degraded(ReasonCode.StateMatched).takeIf { isDegraded } ?: Health.Up
-    }
+    override suspend fun check(): Health = health.judged(isClosed = mutableState.value == DatabaseState.Closed)
 
     private fun rotationRefusal(): DatabaseFailure? {
         if (mutableState.value == DatabaseState.Closed) return DatabaseFailure.Closed
         val isTls = configuration.tls.isEnabled && configuration.tls.context != null
         return DatabaseFailure.Unsupported(UnsupportedReason.TlsDisabled).takeUnless { isTls }
-    }
-
-    private fun isShort(status: NodeStatus): Boolean = status.isChecked && !router.isServing(status)
-
-    private fun certificateExpiry(): Instant? {
-        val context = configuration.tls.context?.takeIf { configuration.tls.isEnabled } ?: return null
-        val certificates = context.keyManager.identities.map { identity -> identity.certificate }
-        return certificates.minOfOrNull { certificate -> certificate.notAfter }
-    }
-
-    private fun reasonOf(isClosed: Boolean): ReasonCode {
-        if (isClosed) return ReasonCode.Reported
-        return ReasonCode.CheckFailed
     }
 
     override fun toString(): String = "Database(${configuration.name}, ${mutableState.value})"
@@ -464,7 +509,6 @@ public class Database internal constructor(
     }
 
     private companion object {
-        private val EXPIRY_WARNING: Duration = 14.days
         private const val UNKNOWN_VERSION: String = "unknown"
         private const val VALIDATION_SECONDS: Int = 5
     }
