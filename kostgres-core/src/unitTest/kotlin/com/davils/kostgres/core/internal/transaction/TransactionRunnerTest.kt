@@ -16,9 +16,11 @@
 
 package com.davils.kostgres.core.internal.transaction
 
+import com.davils.kontinuity.core.backoff.fixed
 import com.davils.kore.core.budget.Deadline
 import com.davils.kore.core.outcome.Outcome
 import com.davils.kostgres.core.Database
+import com.davils.kostgres.core.DatabaseBuilder
 import com.davils.kostgres.core.failure.Condition
 import com.davils.kostgres.core.failure.DatabaseFailure
 import com.davils.kostgres.core.failure.IncompatibleReason
@@ -47,21 +49,38 @@ import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 private const val HEAD: String = "select pg_current_wal_lsn()::text"
 private const val LSN: String = "0/16B3748"
 private const val LSN_COLUMN: String = "lsn"
 private const val UNIQUE: String = "23505"
+private const val SERIALIZATION: String = "40001"
 private const val ROLLBACK: String = "rollback"
 private const val COMMIT: String = "commit"
 private const val DISCARD: String = "discard"
 private val SELECT = statement("select 1")
 private val BROKEN: DriverOutcome<Unit> = ScriptedSession.failed(DriverFailure.Broken("down"))
+private val CONFLICT: DriverOutcome<Unit> = ScriptedSession.failed(DriverFailure.Answered(state = SERIALIZATION))
 
 private fun sessionWith(answer: (String) -> FakeAnswer = { FakeAnswer() }, script: ScriptedSession.() -> Unit = {}) =
     ScriptedSession(connection = fakeConnection(answer)).apply(script)
 
 private fun poolOf(session: ScriptedSession): ScriptedPool = ScriptedPool { session }
+
+private fun conflictedOn(sql: String): FakeAnswer {
+    if (sql != SELECT.sql) return FakeAnswer()
+    return FakeAnswer(failure = sqlFailure(SERIALIZATION))
+}
+
+private val retried: DatabaseBuilder.() -> Unit = {
+    resilience {
+        attempts = 2
+        backoff = fixed(1.milliseconds)
+    }
+}
 
 private fun headAnswer(sql: String, head: FakeAnswer): FakeAnswer = head.takeIf { sql == HEAD } ?: FakeAnswer()
 
@@ -158,11 +177,36 @@ class TransactionRunnerTest : FunSpec({
             }
         }
 
+        test("stops retrying once the deadline of the transaction passed") {
+            val clock = TestTimeSource()
+            val conflicted = sessionWith(answer = ::conflictedOn)
+            scripted(this, primary = poolOf(conflicted), configure = retried) { database ->
+                val outcome = database.transaction(options = { deadline = Deadline.after(1.seconds, clock) }) {
+                    clock += 2.seconds
+                    execute(SELECT).bind()
+                }
+                outcome shouldBe Outcome.Failure(DatabaseFailure.Timeout(TimeoutKind.Deadline, Phase.Admission))
+            }
+        }
+
+        test("retries a commit only when the server rolled the transaction back") {
+            val shutdown = sessionWith { commit = ScriptedSession.failed(DriverFailure.Answered(state = "57P01")) }
+            scripted(this, primary = poolOf(shutdown), configure = retried) { database ->
+                database.transaction { 1 }.shouldBeInstanceOf<Outcome.Failure<DatabaseFailure>>()
+                shutdown.calls.count { call -> call == COMMIT } shouldBe 1
+            }
+            val conflicted = sessionWith { commit = CONFLICT }
+            scripted(this, primary = poolOf(conflicted), configure = retried) { database ->
+                database.transaction { 1 }.shouldBeInstanceOf<Outcome.Failure<DatabaseFailure>>()
+                conflicted.calls.count { call -> call == COMMIT } shouldBe 2
+            }
+        }
+
         test("keeps a read whose commit broke the connection, but not one the server refused") {
             scripted(this, primary = poolOf(sessionWith { commit = BROKEN })) { database ->
                 database.read { 1 } shouldBe Outcome.Success(1)
             }
-            val refused = sessionWith { commit = ScriptedSession.failed(DriverFailure.Answered(state = "40001")) }
+            val refused = sessionWith { commit = CONFLICT }
             scripted(this, primary = poolOf(refused)) { database ->
                 database
                     .read(options = { isRetried = false }) { 1 }

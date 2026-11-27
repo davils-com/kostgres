@@ -102,7 +102,9 @@ internal class RunningTransaction(
         val size = fetchSize ?: this.fetchSize
         require(size in 1..Limits.MAX_FETCH_SIZE) { "A fetch size is between 1 and ${Limits.MAX_FETCH_SIZE}" }
         return flow {
-            val opened = performed { session -> session.run { connection -> opened(connection, statement, size) } }
+            val opened = performed { session ->
+                session.run { connection -> Executions.open(connection, statement, size) }
+            }
             val cursor = opened.bind()
             try {
                 streamed(cursor = cursor, size = size, row = row)
@@ -134,12 +136,7 @@ internal class RunningTransaction(
         try {
             val name = state.nextSavepoint()
             return when (val opened = command(SAVEPOINT + name)) {
-                is Outcome.Success -> try {
-                    concluded(name, block())
-                } catch (aborted: Abort) {
-                    reverted(name, aborted.failure)
-                }
-
+                is Outcome.Success -> inside(name, block)
                 is Outcome.Failure -> opened
             }
         } finally {
@@ -178,9 +175,6 @@ internal class RunningTransaction(
         }
         return applied
     }
-
-    private fun opened(connection: Connection, statement: Statement, size: Int): Cursor =
-        Executions.open(connection = connection, statement = statement, fetchSize = size)
 
     private suspend fun <T> FlowCollector<T>.streamed(cursor: Cursor, size: Int, row: (Row) -> T) {
         var isMore = true
@@ -221,9 +215,26 @@ internal class RunningTransaction(
         return recorded(calls.call(Phase.Execute, action))
     }
 
+    private suspend fun <T> inside(name: String, block: suspend Transaction.() -> T): Outcome<T, DatabaseFailure> {
+        var isSettled = false
+        try {
+            val outcome = try {
+                concluded(name, block())
+            } catch (aborted: Abort) {
+                rolledBack(name)
+                Outcome.Failure(aborted.failure)
+            }
+            isSettled = true
+            return outcome
+        } finally {
+            if (!isSettled) withContext(NonCancellable) { rolledBack(name) }
+        }
+    }
+
     private suspend fun <T> concluded(name: String, value: T): Outcome<T, DatabaseFailure> {
         val failure = state.failure ?: return released(name, value)
-        return reverted(name, failure)
+        rolledBack(name)
+        return Outcome.Failure(failure)
     }
 
     private suspend fun <T> released(name: String, value: T): Outcome<T, DatabaseFailure> =
@@ -232,14 +243,13 @@ internal class RunningTransaction(
             is Outcome.Failure -> released
         }
 
-    private suspend fun reverted(name: String, failure: DatabaseFailure): Outcome<Nothing, DatabaseFailure> {
-        if (state.isPoisoned) return Outcome.Failure(failure)
+    private suspend fun rolledBack(name: String) {
+        if (state.isPoisoned) return
         val reverted = calls.call(
             Phase.Execute,
         ) { session -> session.run { connection -> run(connection, ROLLBACK_TO + name) } }
         if (reverted is Outcome.Success) state.recover()
         recorded(reverted)
-        return Outcome.Failure(failure)
     }
 
     private fun <T> recorded(outcome: Outcome<T, DatabaseFailure>): Outcome<T, DatabaseFailure> {

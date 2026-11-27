@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlin.time.Duration
 
 internal class Node(val name: String, val pool: ConnectionPool, val isPrimary: Boolean, initial: NodeStatus) {
     private val mutableStatus = MutableStateFlow(initial)
@@ -31,8 +32,8 @@ internal class Node(val name: String, val pool: ConnectionPool, val isPrimary: B
 
     val isReachable: Boolean get() = mutableStatus.value.isReachable
 
-    suspend fun borrow(): PoolBorrow {
-        val borrow = pool.borrow()
+    suspend fun borrow(limit: Duration? = null): PoolBorrow {
+        val borrow = pool.borrow(limit)
         val isLost = borrow is PoolBorrow.Refused && isLostBy(borrow.failure)
         val isReached = borrow is PoolBorrow.Borrowed
         if (isLost || isReached) mutableStatus.update { status -> status.reachable(isReached) }

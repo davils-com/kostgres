@@ -72,7 +72,8 @@ internal class GuardedChild private constructor(
 
         fun guarded(value: Any?, declared: Class<*>, guard: Connection): Any? {
             val own = GUARDED.firstOrNull { type -> type.isInstance(value) && declared.isAssignableFrom(type) }
-            return own?.let { type -> proxyOf(value = value, own = type, guard = guard) } ?: value
+            if (own == null) return value
+            return proxyOf(value = value, own = own, guard = guard)
         }
 
         private fun proxyOf(value: Any?, own: Class<*>, guard: Connection): Any {

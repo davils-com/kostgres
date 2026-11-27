@@ -20,6 +20,7 @@ package com.davils.kostgres.core.internal.transaction
 
 import com.davils.kostgres.core.failure.Condition
 import com.davils.kostgres.core.failure.DatabaseFailure
+import com.davils.kostgres.core.failure.Phase
 import com.davils.kostgres.core.failure.SqlClass
 import com.davils.kostgres.core.failure.TimeoutKind
 import kotlin.concurrent.atomics.AtomicBoolean
@@ -59,6 +60,7 @@ internal class TransactionState {
 
     fun cancel() {
         cancelled.store(true)
+        fail(CANCELLED)
         poison()
     }
 
@@ -70,6 +72,7 @@ internal class TransactionState {
 
     companion object {
         private const val SAVEPOINT_PREFIX: String = "kostgres_savepoint_"
+        private val CANCELLED: DatabaseFailure = DatabaseFailure.Connection(Phase.Execute)
 
         private val FATAL: Set<Condition> = setOf(
             Condition.AdminShutdown,

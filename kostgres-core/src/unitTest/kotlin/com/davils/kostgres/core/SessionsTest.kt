@@ -26,13 +26,21 @@ import com.davils.kostgres.core.fixture.CrashingConnector
 import com.davils.kostgres.core.fixture.OpeningConnector
 import com.davils.kostgres.core.fixture.USER
 import com.davils.kostgres.core.fixture.failedAs
+import com.davils.kostgres.core.fixture.proxyOf
 import com.davils.kostgres.core.fixture.scripted
+import com.davils.kostgres.core.internal.connector.ConnectorApi
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import java.sql.Connection
 import java.sql.SQLException
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 class SessionsTest : FunSpec({
     context("the sessions outside the pools") {
@@ -46,6 +54,26 @@ class SessionsTest : FunSpec({
                 database.close()
                 sessions.dedicated() shouldBe Outcome.Failure(DatabaseFailure.Closed)
                 shouldThrow<SQLException> { sessions.connectNow(Credentials.Certificate(USER)) }
+            }
+        }
+
+        test("close a connection that arrives after its caller was cancelled") {
+            val caller = AtomicReference<Job>()
+            val closed = AtomicBoolean(false)
+            val late = proxyOf(Connection::class.java, mapOf("close" to { _ -> closed.set(true) }))
+            val connector = object : ConnectorApi {
+                override fun connect(credentials: Credentials, overrides: Map<String, String>): Connection {
+                    caller.get().cancel()
+                    return late
+                }
+            }
+            scripted(this, connector = connector) { database ->
+                coroutineScope {
+                    val opening = launch(start = CoroutineStart.LAZY) { database.sessions.dedicated() }
+                    caller.set(opening)
+                    opening.join()
+                }
+                closed.get() shouldBe true
             }
         }
 

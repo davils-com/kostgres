@@ -166,6 +166,28 @@ class RunningTransactionTest : FunSpec({
             }
         }
 
+        test("rolls back to itself when its block throws, so the transaction keeps none of its work") {
+            val seen = mutableListOf<String>()
+            val recording: (String) -> FakeAnswer = { sql ->
+                seen += sql
+                answered()(sql)
+            }
+            scripted(this, primary = poolAnswering(recording)) { database ->
+                val outcome = database.transaction(options = { isRetried = false }) {
+                    shouldThrow<IllegalStateException> {
+                        savepoint<Unit> {
+                            execute(statement(SELECT)).bind()
+                            error("thrown")
+                        }
+                    }
+                    execute(statement(SELECT)).bind()
+                }
+                outcome shouldBe Outcome.Success(0L)
+                seen.filter { sql -> sql.startsWith("rollback to") } shouldBe
+                    listOf("rollback to savepoint kostgres_savepoint_1")
+            }
+        }
+
         test("cannot save a transaction whose connection broke") {
             scripted(this, primary = poolAnswering(answered(FAILING to ENDED))) { database ->
                 val outcome = database.transaction(options = { isRetried = false }) {

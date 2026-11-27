@@ -31,6 +31,7 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
@@ -70,6 +71,9 @@ class ConnectionPoolTest : FunSpec({
             val failing = Pooled(provider = CredentialsProvider { error("the store is down") })
             refusedOf(failing.pool.borrow()) shouldBe DatabaseFailure.Connection(Phase.Connect)
             failing.scope.cancel()
+            val silent = Pooled(provider = CredentialsProvider { awaitCancellation() })
+            refusedOf(silent.pool.borrow()) shouldBe DatabaseFailure.Connection(Phase.Connect)
+            silent.scope.cancel()
             val pooled = Pooled()
             pooled.api.next { DriverOutcome.Failed(DriverFailure.TimedOut("slow")) }
             refusedOf(pooled.pool.borrow()) shouldBe EXHAUSTED

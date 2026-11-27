@@ -85,5 +85,15 @@ class TransactionStateTest : FunSpec({
             state.cancel()
             state.isCancelled shouldBe true
         }
+
+        test("cannot commit once a call of it was cancelled") {
+            val state = TransactionState()
+
+            state.cancel()
+            state.failure shouldBe DatabaseFailure.Connection(Phase.Execute)
+            state.isPoisoned shouldBe true
+            state.recover()
+            state.failure shouldBe DatabaseFailure.Connection(Phase.Execute)
+        }
     }
 })

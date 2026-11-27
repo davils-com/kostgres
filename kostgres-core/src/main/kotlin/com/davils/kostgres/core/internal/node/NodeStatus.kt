@@ -18,6 +18,7 @@ package com.davils.kostgres.core.internal.node
 
 import com.davils.kostgres.core.replica.Position
 import kotlin.time.Duration
+import kotlin.time.TimeMark
 
 internal class NodeStatus(
     val isReachable: Boolean = true,
@@ -26,6 +27,7 @@ internal class NodeStatus(
     val lag: Long? = null,
     val delay: Duration? = null,
     val isChecked: Boolean = false,
+    val checkedAt: TimeMark? = null,
 ) {
     fun reachable(isReachable: Boolean): NodeStatus = NodeStatus(
         isReachable = isReachable,
@@ -34,6 +36,7 @@ internal class NodeStatus(
         lag = lag,
         delay = delay,
         isChecked = isChecked,
+        checkedAt = checkedAt,
     )
 
     override fun toString(): String = "NodeStatus(isReachable=$isReachable, isReplica=$isReplica, " +

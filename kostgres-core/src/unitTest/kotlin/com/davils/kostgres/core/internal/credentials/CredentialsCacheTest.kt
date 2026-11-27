@@ -145,5 +145,19 @@ class CredentialsCacheTest : FunSpec({
                 shouldThrow<IllegalStateException> { cacheOf(issuer, clock()).current() }
             }
         }
+
+        test("keeps the due credentials while they are valid and the provider fails") {
+            runTest {
+                val issuer = Issuer(clock())
+                val cache = cacheOf(issuer, clock())
+                val fetched = cache.current()
+                issuer.isFailing = true
+                advanceTimeBy(LIFETIME - AHEAD)
+
+                cache.current() shouldBeSameInstanceAs fetched
+                advanceTimeBy(AHEAD)
+                shouldThrow<IllegalStateException> { cache.current() }
+            }
+        }
     }
 })

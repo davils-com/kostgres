@@ -52,6 +52,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.time.Duration
 import kotlin.time.TimeSource
 
 internal class ConnectionPool(
@@ -69,9 +70,10 @@ internal class ConnectionPool(
 
     val inUse: StateFlow<Int> = borrowed.asStateFlow()
 
-    suspend fun borrow(): PoolBorrow {
+    suspend fun borrow(limit: Duration? = null): PoolBorrow {
         if (closed.load()) return PoolBorrow.Refused(DatabaseFailure.Closed)
-        return within(Deadline.after(configuration.borrowTimeout, timeSource))
+        val wait = minOf(a = configuration.borrowTimeout, b = limit ?: configuration.borrowTimeout)
+        return within(Deadline.after(wait, timeSource))
     }
 
     private suspend fun within(deadline: Deadline): PoolBorrow {
@@ -110,8 +112,8 @@ internal class ConnectionPool(
     }
 
     private suspend fun admitted(deadline: Deadline): PoolBorrow {
-        val known = attempted { credentials.current() }
-        if (known.isFailure) return PoolBorrow.Refused(DatabaseFailure.Connection(Phase.Connect))
+        val known = withTimeoutOrNull(deadline.remaining) { attempted { credentials.current() } }
+        if (known == null || known.isFailure) return PoolBorrow.Refused(DatabaseFailure.Connection(Phase.Connect))
         val outcome = obtained(deadline)?.let { first -> renewed(first, deadline) }
         return borrowOf(outcome)
     }
@@ -123,14 +125,14 @@ internal class ConnectionPool(
     }
 
     private suspend fun renewed(first: DriverOutcome<SessionApi>, deadline: Deadline): DriverOutcome<SessionApi>? {
-        if (!isLoginRejected(first) || !isRefreshed()) return first
+        if (!isLoginRejected(first) || !isRefreshed(deadline)) return first
         retire()
         return obtained(deadline)
     }
 
-    private suspend fun isRefreshed(): Boolean {
-        val refreshed = attempted { credentials.refresh(isRefused = true) }
-        return !refreshed.isFailure
+    private suspend fun isRefreshed(deadline: Deadline): Boolean {
+        val refreshed = withTimeoutOrNull(deadline.remaining) { attempted { credentials.refresh(isRefused = true) } }
+        return refreshed?.isSuccess == true
     }
 
     private suspend fun obtained(deadline: Deadline): DriverOutcome<SessionApi>? {

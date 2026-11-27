@@ -212,6 +212,7 @@ public class Database internal constructor(
             queries = queries,
             telemetry = telemetry,
             interval = configuration.replicas.checkInterval,
+            timeSource = configuration.telemetry.timeSource,
         )
         scope.launch { monitor.run() }
     }

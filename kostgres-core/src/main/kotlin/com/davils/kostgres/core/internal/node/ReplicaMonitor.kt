@@ -19,21 +19,27 @@ package com.davils.kostgres.core.internal.node
 import com.davils.kore.core.failure.attempted
 import com.davils.kore.core.outcome.Outcome
 import com.davils.kore.core.outcome.getOrNull
+import com.davils.kostgres.core.failure.DatabaseFailure
+import com.davils.kostgres.core.failure.Phase
+import com.davils.kostgres.core.failure.TimeoutKind
 import com.davils.kostgres.core.internal.telemetry.Telemetry
 import com.davils.kostgres.core.replica.Position
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withTimeoutOrNull
 import java.sql.Connection
 import java.sql.ResultSet
 import kotlin.coroutines.coroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 internal class ReplicaMonitor(
     private val router: Router,
     private val queries: NodeQueries,
     private val telemetry: Telemetry,
     private val interval: Duration,
+    private val timeSource: TimeSource,
 ) {
     suspend fun run() {
         while (coroutineContext.isActive) {
@@ -43,25 +49,30 @@ internal class ReplicaMonitor(
     }
 
     suspend fun check() {
-        val head = queries.ask(router.primary, ::headOf).getOrNull()
+        val head = probed(router.primary, ::headOf).getOrNull()
         router.replicas.forEach { replica -> examined(replica, head) }
     }
 
+    private suspend fun <T> probed(node: Node, question: (Connection) -> T): Outcome<T, DatabaseFailure> =
+        withTimeoutOrNull(interval) { queries.ask(node, question) } ?: UNANSWERED
+
     private suspend fun examined(replica: Node, head: Position?) {
         val hasServed = router.isServing(replica.status.value)
-        val status = statusOf(queries.ask(replica, ::replayOf), head)
+        val status = statusOf(probed(replica, ::replayOf), head)
         replica.report(status)
         val isServing = router.isServing(status)
         if (hasServed != isServing) telemetry.replica(replica.name, isServing)
     }
 
     private fun statusOf(answer: Outcome<Replay, *>, head: Position?): NodeStatus = when (answer) {
-        is Outcome.Failure -> NodeStatus(isReachable = false, isChecked = true)
+        is Outcome.Failure -> NodeStatus(isReachable = false, isChecked = true, checkedAt = timeSource.markNow())
         is Outcome.Success -> standby(answer.value, head)
     }
 
     private fun standby(replay: Replay, head: Position?): NodeStatus {
-        val replayed = replay.position ?: return NodeStatus(isReachable = true, isReplica = false, isChecked = true)
+        val checkedAt = timeSource.markNow()
+        val replayed = replay.position
+            ?: return NodeStatus(isReachable = true, isReplica = false, isChecked = true, checkedAt = checkedAt)
         val lag = head?.let { written -> (written.value - replayed.value).coerceAtLeast(0) }
         return NodeStatus(
             isReachable = true,
@@ -70,6 +81,7 @@ internal class ReplicaMonitor(
             lag = lag,
             delay = replay.delay,
             isChecked = true,
+            checkedAt = checkedAt,
         )
     }
 
@@ -96,6 +108,8 @@ internal class ReplicaMonitor(
     private data class Replay(val position: Position?, val delay: Duration?)
 
     companion object {
+        private val UNANSWERED: Outcome<Nothing, DatabaseFailure> =
+            Outcome.Failure(DatabaseFailure.Timeout(TimeoutKind.Statement, Phase.Execute))
         const val PRIMARY_POSITION: String = "select pg_current_wal_lsn()::text"
         const val REPLAY_POSITION: String =
             "select case when pg_is_in_recovery() then pg_last_wal_replay_lsn()::text end, " +

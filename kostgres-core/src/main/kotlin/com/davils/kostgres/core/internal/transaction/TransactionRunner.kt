@@ -30,6 +30,7 @@ import com.davils.kostgres.core.internal.node.Router
 import com.davils.kostgres.core.internal.pool.PoolBorrow
 import com.davils.kostgres.core.internal.resilience.Attempt
 import com.davils.kostgres.core.internal.resilience.Guard
+import com.davils.kostgres.core.internal.resilience.RetryPolicy
 import com.davils.kostgres.core.internal.session.SessionBegin
 import com.davils.kostgres.core.internal.telemetry.Telemetry
 import com.davils.kostgres.core.internal.tenancy.Tenancy
@@ -43,6 +44,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import java.sql.Connection
+import kotlin.time.Duration
 import kotlin.time.TimeSource
 
 internal class TransactionRunner(
@@ -78,27 +80,39 @@ internal class TransactionRunner(
         val mark = timeSource.markNow()
         val span = telemetry.transaction(options.operation, options.isReadOnly)
         var attempts = 0
-        val outcome = guard.run(options.isRetried) {
-            attempts++
-            if (attempts > 1) telemetry.retried()
-            attempted(plan, block)
+        var failure: DatabaseFailure? = ABANDONED
+        try {
+            val outcome = guard.run(options.isRetried) {
+                attempts++
+                if (attempts > 1) telemetry.retried()
+                attempted(plan, block)
+            }
+            failure = outcome.failureOrNull()
+            return outcome
+        } finally {
+            telemetry.finished(
+                operation = options.operation,
+                isReadOnly = options.isReadOnly,
+                failure = failure,
+                duration = mark.elapsedNow(),
+            )
+            telemetry.ended(span, failure)
         }
-        val failure = outcome.failureOrNull()
-        telemetry.finished(
-            operation = options.operation,
-            isReadOnly = options.isReadOnly,
-            failure = failure,
-            duration = mark.elapsedNow(),
-        )
-        telemetry.ended(span, failure)
-        return outcome
     }
 
     private suspend fun <T> attempted(plan: TransactionPlan, block: suspend Transaction.() -> T): Attempt<Commit<T>> {
         val options = plan.options
-        return when (val route = router.route(options.isReadOnly, options.preference, options.after)) {
+        if (options.deadline?.isExpired == true) return Attempt.Failed(EXPIRED, isReplayable = false)
+        val limit = options.deadline?.remaining
+        val route = router.route(
+            isReadOnly = options.isReadOnly,
+            preference = options.preference,
+            after = options.after,
+            limit = limit,
+        )
+        return when (route) {
             is Route.Refused -> Attempt.Failed(route.failure, isReplayable = true)
-            is Route.To -> borrowed(route.node, plan, block)
+            is Route.To -> borrowed(node = route.node, plan = plan, block = block, limit = limit)
         }
     }
 
@@ -106,9 +120,10 @@ internal class TransactionRunner(
         node: Node,
         plan: TransactionPlan,
         block: suspend Transaction.() -> T,
+        limit: Duration?,
     ): Attempt<Commit<T>> {
         val mark = timeSource.markNow()
-        val borrow = node.borrow()
+        val borrow = node.borrow(limit)
         telemetry.waited(node.name, mark.elapsedNow())
         return when (borrow) {
             is PoolBorrow.Refused -> Attempt.Failed(borrow.failure, isReplayable = true)
@@ -268,6 +283,7 @@ internal class TransactionRunner(
 
         private fun <T> uncommitted(value: T, failure: DatabaseFailure): Outcome<Commit<T>, DatabaseFailure> {
             state.fail(failure)
+            if (!RetryPolicy.isRolledBack(failure)) state.consume()
             val isHarmless = options.isReadOnly && failure !is DatabaseFailure.Server
             if (isHarmless) return Outcome.Success(Commit(value, position = null))
             return Outcome.Failure(failure)
@@ -289,5 +305,6 @@ internal class TransactionRunner(
     private companion object {
         private const val HEAD: String = "select pg_current_wal_lsn()::text"
         private val EXPIRED: DatabaseFailure = DatabaseFailure.Timeout(TimeoutKind.Deadline, Phase.Admission)
+        private val ABANDONED: DatabaseFailure = DatabaseFailure.Connection(Phase.Execute)
     }
 }

@@ -23,10 +23,9 @@ import kotlinx.coroutines.coroutineScope
 internal suspend fun <T> blocking(dispatcher: CoroutineDispatcher, onCancel: () -> Unit, call: () -> T): T =
     coroutineScope {
         val running = async(dispatcher) { call() }
-        var isFinished = false
         try {
-            running.await().also { isFinished = true }
+            running.await()
         } finally {
-            if (!isFinished) onCancel()
+            if (!running.isCompleted) onCancel()
         }
     }

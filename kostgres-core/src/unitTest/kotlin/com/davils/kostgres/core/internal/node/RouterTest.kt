@@ -20,6 +20,7 @@ import com.davils.kostgres.core.failure.DatabaseFailure
 import com.davils.kostgres.core.fixture.Cluster
 import com.davils.kostgres.core.replica.Position
 import com.davils.kostgres.core.replica.ReadPreference
+import com.davils.kostgres.core.replica.ReplicaBuilder
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
@@ -30,25 +31,40 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 private const val MAX_LAG: Long = 1_000
 private const val LAGGING: Long = 2_000
+private const val STALE_CHECKS: Int = 3
 private val REPLAYED: Position = Position(100)
 private val AHEAD: Position = Position(200)
 
-private fun serving(replayed: Position = REPLAYED, lag: Long = 0): NodeStatus = NodeStatus(
+private fun serving(
+    replayed: Position = REPLAYED,
+    lag: Long = 0,
+    checkedAt: TimeMark? = TimeSource.Monotonic.markNow(),
+): NodeStatus = NodeStatus(
     isReachable = true,
     isReplica = true,
     replayed = replayed,
     lag = lag,
     delay = 0.seconds,
     isChecked = true,
+    checkedAt = checkedAt,
 )
 
 private fun nodeOf(route: Route): Node = (route as Route.To).node
 
-private fun behind(delay: Duration?): NodeStatus =
-    NodeStatus(isReachable = true, isReplica = true, lag = 1, delay = delay, isChecked = true)
+private fun behind(delay: Duration?): NodeStatus = NodeStatus(
+    isReachable = true,
+    isReplica = true,
+    lag = 1,
+    delay = delay,
+    isChecked = true,
+    checkedAt = TimeSource.Monotonic.markNow(),
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class RouterTest : FunSpec({
@@ -135,6 +151,24 @@ class RouterTest : FunSpec({
                 routed.await() shouldBe Route.Refused(DatabaseFailure.NoReplica)
             }
         }
+
+        test("waits no longer than the deadline of the transaction allows") {
+            runTest {
+                val cluster = Cluster(statuses = listOf(serving()), maxLag = MAX_LAG) { catchUpTimeout = 5.seconds }
+                val routed = async {
+                    cluster.router.route(
+                        isReadOnly = true,
+                        preference = ReadPreference.ReplicaOnly,
+                        after = AHEAD,
+                        limit = 1.seconds,
+                    )
+                }
+                advanceTimeBy(2.seconds)
+
+                routed.isCompleted shouldBe true
+                routed.await() shouldBe Route.Refused(DatabaseFailure.NoReplica)
+            }
+        }
     }
 
     context("whether a replica serves") {
@@ -151,6 +185,18 @@ class RouterTest : FunSpec({
             router.isServing(behind(delay = 1.seconds)) shouldBe true
             router.isServing(serving(replayed = REPLAYED), after = AHEAD) shouldBe false
             router.isServing(NodeStatus(isReachable = true, isReplica = true, lag = 0), after = AHEAD) shouldBe false
+        }
+
+        test("ends when its last check is older than three intervals") {
+            val router = Cluster(statuses = listOf(serving()), maxLag = MAX_LAG).router
+            val clock = TestTimeSource()
+            val checked = serving(checkedAt = clock.markNow())
+
+            clock += ReplicaBuilder.DEFAULT_CHECK_INTERVAL * STALE_CHECKS
+            router.isServing(checked) shouldBe true
+            clock += 1.seconds
+            router.isServing(checked) shouldBe false
+            router.isServing(serving(checkedAt = null)) shouldBe false
         }
     }
 })

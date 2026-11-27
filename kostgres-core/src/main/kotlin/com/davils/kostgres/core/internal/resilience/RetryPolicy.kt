@@ -56,6 +56,9 @@ internal object RetryPolicy {
         -> false
     }
 
+    fun isRolledBack(failure: DatabaseFailure): Boolean =
+        failure is DatabaseFailure.Server && failure.state.sqlClass == SqlClass.TransactionRollback
+
     fun isServerFault(failure: DatabaseFailure): Boolean = when (failure) {
         is DatabaseFailure.Server -> failure.state.sqlClass in FAULTY
 

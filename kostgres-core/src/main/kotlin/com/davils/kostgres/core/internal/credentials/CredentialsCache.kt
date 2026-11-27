@@ -45,7 +45,12 @@ internal class CredentialsCache(
     suspend fun current(): Credentials {
         val known = current.value
         if (known != null && !isDue(known)) return known
-        return refresh(isRefused = false)
+        return refreshedOr(fallback = known?.takeUnless(::isExpired))
+    }
+
+    private suspend fun refreshedOr(fallback: Credentials?): Credentials {
+        val refreshed = attempted { refresh(isRefused = false) }
+        return refreshed.getOrElse { failure -> fallback ?: throw failure }
     }
 
     suspend fun refresh(isRefused: Boolean): Credentials = flight.run(isRefused) {

@@ -62,8 +62,17 @@ public class Sessions internal constructor(
         val refused = refusal()
         if (refused != null) return Outcome.Failure(refused)
         val login = credentials ?: this.credentials.current()
-        val opened = withContext(NonCancellable + dispatcher) { contained { connector.connect(login) } }
-        return opened.fold(onSuccess = { connection -> Outcome.Success(connection) }, onFailure = ::unopened)
+        var late: Connection? = null
+        var isHanded = false
+        try {
+            val opened = withContext(NonCancellable + dispatcher) {
+                contained { connector.connect(login) }.onSuccess { connection -> late = connection }
+            }
+            isHanded = true
+            return opened.fold(onSuccess = { connection -> Outcome.Success(connection) }, onFailure = ::unopened)
+        } finally {
+            if (!isHanded) late?.let { connection -> contained { connection.close() } }
+        }
     }
 
     /**
