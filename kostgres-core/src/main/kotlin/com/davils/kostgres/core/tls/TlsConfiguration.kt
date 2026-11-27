@@ -72,9 +72,6 @@ public class TlsConfiguration internal constructor(builder: TlsBuilder) : Valida
      */
     public val hasClientIdentity: Boolean get() = context?.run { configuration.identities.isNotEmpty() } == true
 
-    private val hasPostgresProtocol: Boolean
-        get() = context?.run { APPLICATION_PROTOCOL in configuration.applicationProtocols } == true
-
     override fun ValidationScope.validate() {
         if (!isDisabled) return secured(context)
         warn(::isDisabled, "sends every connection in plain text", ViolationCodes.TLS_DISABLED)
@@ -92,6 +89,7 @@ public class TlsConfiguration internal constructor(builder: TlsBuilder) : Valida
         if (client.configuration.role != TlsRole.Client) {
             fail(::context, "must be a context of the client role", ViolationCodes.TLS_MISMATCH)
         }
+        val hasPostgresProtocol = APPLICATION_PROTOCOL in client.configuration.applicationProtocols
         if (negotiation == TlsNegotiation.Postgres || hasPostgresProtocol) return
         fail(::negotiation, "needs the application protocol postgresql in the TLS context", ViolationCodes.TLS_MISMATCH)
     }

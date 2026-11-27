@@ -43,8 +43,7 @@ internal class GuardedConnection private constructor(private val connection: Con
     }
 
     private fun wrapped(proxy: Any, method: Method, arguments: Array<out Any?>): Any {
-        val type = arguments.firstOrNull() as? Class<*>
-        val isConnection = type == Connection::class.java
+        val isConnection = arguments.firstOrNull() == Connection::class.java
         if (method.name == IS_WRAPPER_FOR) return isConnection
         check(isConnection) { "A module of Kostgres may not unwrap the connection of a transaction" }
         return proxy

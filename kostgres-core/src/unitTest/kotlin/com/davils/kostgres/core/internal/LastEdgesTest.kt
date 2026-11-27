@@ -57,6 +57,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
+import org.postgresql.util.PSQLException
+import org.postgresql.util.ServerErrorMessage
 import java.sql.SQLTransientConnectionException
 import javax.sql.DataSource
 import kotlin.time.Clock
@@ -64,6 +66,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
+private const val NUL: String = "\u0000"
 private const val LEAK_MILLISECONDS: Long = 3_000
 private const val HEAD: String = "select pg_current_wal_lsn()::text"
 
@@ -110,6 +113,19 @@ class LastEdgesTest : FunSpec({
             failover("replica.internal", Port(0))
         }
         failover.validate().isValid shouldBe false
+    }
+
+    test("an error of the server carries its constraint, table, column and message") {
+        val fields = listOf("SERROR", "C23505", "Mduplicate", "nusers_email", "tusers", "cemail")
+        val message = ServerErrorMessage(fields.joinToString(separator = NUL, postfix = NUL))
+        val answered = JdbcFailures.of(PSQLException(message)).shouldBeInstanceOf<DriverFailure.Answered>()
+        answered.constraint shouldBe "users_email"
+        answered.table shouldBe "users"
+        answered.column shouldBe "email"
+        answered.reason shouldBe "duplicate"
+        val silent = ServerErrorMessage(listOf("SERROR", "C23505").joinToString(separator = NUL, postfix = NUL))
+        val unexplained = JdbcFailures.of(PSQLException(silent)).shouldBeInstanceOf<DriverFailure.Answered>()
+        unexplained.constraint shouldBe null
     }
 
     test("a session of the driver applies the settings of its transaction") {
