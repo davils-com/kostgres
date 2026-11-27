@@ -26,7 +26,8 @@ internal object Bindings {
     }
 
     fun kindOf(sql: String): String {
-        val word = sql.trimStart()
+        val word = sql
+            .trimStart()
             .takeWhile { character -> character.isLetter() }
         val kind = word.lowercase()
         return kind.takeIf { found -> found in KINDS } ?: OTHER

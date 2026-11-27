@@ -32,7 +32,12 @@ internal class Telemetry(
     private val server: String,
 ) {
     private val meters: Meters? = configuration.meters?.let(::Meters)
-    private val emitter: Emitter<DatabaseEvent>? = configuration.events?.let { bus -> Emitter(bus, DatabaseEvent.TOPIC) }
+    private val emitter: Emitter<DatabaseEvent>? = configuration.events?.let { bus ->
+        Emitter(
+            bus,
+            DatabaseEvent.TOPIC,
+        )
+    }
 
     val isStatementTraced: Boolean get() = configuration.isStatementTraced
 
@@ -141,7 +146,9 @@ internal class Telemetry(
 
     private fun outcomeOf(failure: DatabaseFailure?): String = when (failure) {
         null -> COMMITTED
+
         is DatabaseFailure.Rejected -> REJECTED
+
         is DatabaseFailure.Server, is DatabaseFailure.Connection, is DatabaseFailure.Timeout, is DatabaseFailure.Tls,
         is DatabaseFailure.Unsupported, is DatabaseFailure.Incompatible, is DatabaseFailure.Invalid,
         DatabaseFailure.NoReplica, DatabaseFailure.NoTenant, DatabaseFailure.ForeignTenant, DatabaseFailure.Closed,

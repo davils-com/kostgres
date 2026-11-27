@@ -28,14 +28,13 @@ import com.davils.kostgres.core.failure.TimeoutKind
 import kotlin.time.Duration
 
 internal class FailureClassifier(private val isDiagnosticsEnabled: Boolean, private val socketTimeout: Duration) {
-    fun classify(failure: DriverFailure, phase: Phase, isCancelled: Boolean = false): DatabaseFailure =
-        when (failure) {
-            is DriverFailure.Refused -> DatabaseFailure.Unsupported(failure.reason)
-            is DriverFailure.Insecure -> DatabaseFailure.Tls(diagnosticOf(failure.reason))
-            is DriverFailure.TimedOut -> DatabaseFailure.Timeout(TimeoutKind.Socket, phase, socketTimeout)
-            is DriverFailure.Broken -> DatabaseFailure.Connection(phase, diagnosticOf(failure.reason))
-            is DriverFailure.Answered -> answered(failure, phase, isCancelled)
-        }
+    fun classify(failure: DriverFailure, phase: Phase, isCancelled: Boolean = false): DatabaseFailure = when (failure) {
+        is DriverFailure.Refused -> DatabaseFailure.Unsupported(failure.reason)
+        is DriverFailure.Insecure -> DatabaseFailure.Tls(diagnosticOf(failure.reason))
+        is DriverFailure.TimedOut -> DatabaseFailure.Timeout(TimeoutKind.Socket, phase, socketTimeout)
+        is DriverFailure.Broken -> DatabaseFailure.Connection(phase, diagnosticOf(failure.reason))
+        is DriverFailure.Answered -> answered(failure, phase, isCancelled)
+    }
 
     private fun answered(failure: DriverFailure.Answered, phase: Phase, isCancelled: Boolean): DatabaseFailure {
         val state = SqlState.parseOrNull(failure.state) ?: return DatabaseFailure.Connection(phase, null)

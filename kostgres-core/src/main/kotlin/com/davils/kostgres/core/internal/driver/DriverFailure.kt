@@ -19,7 +19,7 @@ package com.davils.kostgres.core.internal.driver
 import com.davils.kostgres.core.failure.UnsupportedReason
 
 internal sealed interface DriverFailure {
-    class Answered(
+    data class Answered(
         val state: String,
         val constraint: String? = null,
         val table: String? = null,
@@ -27,11 +27,11 @@ internal sealed interface DriverFailure {
         val reason: String? = null,
     ) : DriverFailure
 
-    class Broken(val reason: String?) : DriverFailure
+    data class Broken(val reason: String?) : DriverFailure
 
-    class TimedOut(val reason: String?) : DriverFailure
+    data class TimedOut(val reason: String?) : DriverFailure
 
-    class Insecure(val reason: String?) : DriverFailure
+    data class Insecure(val reason: String?) : DriverFailure
 
-    class Refused(val reason: UnsupportedReason) : DriverFailure
+    data class Refused(val reason: UnsupportedReason) : DriverFailure
 }

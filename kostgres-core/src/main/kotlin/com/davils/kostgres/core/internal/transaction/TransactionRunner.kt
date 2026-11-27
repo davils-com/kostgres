@@ -237,13 +237,12 @@ internal class TransactionRunner(
             return (head as? Outcome.Success)?.value
         }
 
-        private fun headOf(connection: Connection): Position? =
-            connection.createStatement().use { statement ->
-                statement.executeQuery(HEAD).use { rows ->
-                    if (!rows.next()) return@use null
-                    rows.getString(1)?.let(Position::parseOrNull)
-                }
+        private fun headOf(connection: Connection): Position? = connection.createStatement().use { statement ->
+            statement.executeQuery(HEAD).use { rows ->
+                if (!rows.next()) return@use null
+                rows.getString(1)?.let(Position::parseOrNull)
             }
+        }
 
         private fun <T> uncommitted(value: T, failure: DatabaseFailure): Outcome<Commit<T>, DatabaseFailure> {
             state.fail(failure)

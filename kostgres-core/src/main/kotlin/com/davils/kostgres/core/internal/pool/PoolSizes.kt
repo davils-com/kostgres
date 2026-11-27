@@ -16,4 +16,4 @@
 
 package com.davils.kostgres.core.internal.pool
 
-internal class PoolSizes(val open: Int, val idle: Int)
+internal data class PoolSizes(val open: Int, val idle: Int)

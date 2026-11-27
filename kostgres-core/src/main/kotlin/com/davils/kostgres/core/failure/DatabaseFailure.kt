@@ -285,5 +285,4 @@ public sealed interface DatabaseFailure {
 
         override fun toString(): String = "Closed"
     }
-
 }

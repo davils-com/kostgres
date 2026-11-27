@@ -19,7 +19,7 @@ package com.davils.kostgres.core.internal.resilience
 import com.davils.kostgres.core.failure.DatabaseFailure
 
 internal sealed interface Attempt<out T> {
-    class Succeeded<out T>(val value: T) : Attempt<T>
+    data class Succeeded<out T>(val value: T) : Attempt<T>
 
     class Failed(val failure: DatabaseFailure, val isReplayable: Boolean) : Attempt<Nothing> {
         val isRetryable: Boolean get() = isReplayable && RetryPolicy.isRetryable(failure)

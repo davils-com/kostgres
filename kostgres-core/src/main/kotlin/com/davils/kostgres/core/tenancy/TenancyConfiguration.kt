@@ -88,7 +88,12 @@ public class TenancyConfiguration internal constructor(builder: TenancyBuilder) 
     }
 
     override fun ValidationScope.validate() {
-        if (!isSetting(setting)) fail(::setting, "must be two identifiers separated by a dot", ViolationCodes.INVALID_NAME)
+        if (!isSetting(
+                setting,
+            )
+        ) {
+                fail(::setting, "must be two identifiers separated by a dot", ViolationCodes.INVALID_NAME)
+            }
         if (isPrefix(schemaPrefix)) return
         fail(::schemaPrefix, "must be empty or start an identifier", ViolationCodes.INVALID_NAME)
     }

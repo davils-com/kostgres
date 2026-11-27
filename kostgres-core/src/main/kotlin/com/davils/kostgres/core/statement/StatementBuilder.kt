@@ -18,11 +18,11 @@ package com.davils.kostgres.core.statement
 
 import com.davils.kore.core.annotation.DavilsDsl
 import com.davils.kostgres.core.internal.statement.Bound
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import java.math.BigDecimal
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalDateTime
 
 /**
  * Binds the named parameters of a statement, such as `:id`, to values. A `null` value binds SQL `NULL` of the type.

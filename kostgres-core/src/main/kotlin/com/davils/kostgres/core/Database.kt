@@ -90,7 +90,9 @@ public class Database internal constructor(
     private val telemetry = Telemetry(
         database = configuration.name,
         configuration = configuration.telemetry,
-        server = configuration.endpoint.addresses.first().toString(),
+        server = configuration.endpoint.addresses
+            .first()
+            .toString(),
     )
     private val classifier = FailureClassifier(
         isDiagnosticsEnabled = configuration.telemetry.isDiagnosticsEnabled,
@@ -229,8 +231,12 @@ public class Database internal constructor(
         retry: Duration = DEFAULT_HEARTBEAT,
     ): Leadership {
         require(election.isNotBlank()) { "An election has a name" }
-        require(heartbeat.isPositive() && retry.isPositive()) { "The heartbeat and the retry of an election are positive" }
-        check(sessionRefusal() == null) { "A closed database or a database behind a pooler in transaction mode leads no election" }
+        require(
+            heartbeat.isPositive() && retry.isPositive(),
+        ) { "The heartbeat and the retry of an election are positive" }
+        check(
+            sessionRefusal() == null,
+        ) { "A closed database or a database behind a pooler in transaction mode leads no election" }
         val isLeading = MutableStateFlow(false)
         val contest = Election(election, locks, telemetry, heartbeat, retry, isLeading)
         val job = scope.launch { contest.run() }

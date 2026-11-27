@@ -93,9 +93,10 @@ public class ReplicaConfiguration internal constructor(builder: ReplicaBuilder) 
      *
      * @since 1.0.0
      */
-    public val addresses: List<ServerAddress> = parsed.mapNotNull { (host, port) ->
-        host?.let { found -> ServerAddress(found, port) }
-    }.immutableList()
+    public val addresses: List<ServerAddress> = parsed
+        .mapNotNull { (host, port) ->
+            host?.let { found -> ServerAddress(found, port) }
+        }.immutableList()
 
     private val hosts: List<Pair<Host?, Port>> get() = parsed
 

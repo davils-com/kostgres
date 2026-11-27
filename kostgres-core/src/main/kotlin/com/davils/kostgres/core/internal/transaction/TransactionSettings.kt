@@ -49,5 +49,5 @@ internal object TransactionSettings {
         return label.takeIf { found -> found.length <= Limits.MAX_APPLICATION_NAME_LENGTH }
     }
 
-    class Limited(val settings: Map<String, String>, val statementTimeout: Duration, val lockTimeout: Duration)
+    data class Limited(val settings: Map<String, String>, val statementTimeout: Duration, val lockTimeout: Duration)
 }

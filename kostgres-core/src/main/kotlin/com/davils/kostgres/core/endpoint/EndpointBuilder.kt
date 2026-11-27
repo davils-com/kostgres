@@ -16,9 +16,9 @@
 
 package com.davils.kostgres.core.endpoint
 
+import com.davils.konnect.core.port.Port
 import com.davils.kore.core.annotation.DavilsDsl
 import com.davils.kore.core.dsl.ValidatingBuilder
-import com.davils.konnect.core.port.Port
 import com.davils.kostgres.core.name.Identifier
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds

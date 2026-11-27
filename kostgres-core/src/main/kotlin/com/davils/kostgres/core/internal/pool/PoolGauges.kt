@@ -16,4 +16,4 @@
 
 package com.davils.kostgres.core.internal.pool
 
-internal class PoolGauges(val inUse: Int, val waiting: Int, val open: Int, val idle: Int)
+internal data class PoolGauges(val inUse: Int, val waiting: Int, val open: Int, val idle: Int)

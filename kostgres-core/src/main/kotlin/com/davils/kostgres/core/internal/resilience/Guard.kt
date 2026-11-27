@@ -16,7 +16,6 @@
 
 package com.davils.kostgres.core.internal.resilience
 
-import com.davils.kore.core.outcome.Outcome
 import com.davils.kontinuity.bulkhead.Bulkhead
 import com.davils.kontinuity.bulkhead.BulkheadFullException
 import com.davils.kontinuity.bulkhead.bulkhead
@@ -29,6 +28,7 @@ import com.davils.kontinuity.core.Stage
 import com.davils.kontinuity.retry.Retry
 import com.davils.kontinuity.retry.retry
 import com.davils.kontinuity.retry.retryConfig
+import com.davils.kore.core.outcome.Outcome
 import com.davils.kostgres.core.failure.DatabaseFailure
 import com.davils.kostgres.core.failure.RejectionKind
 import com.davils.kostgres.core.resilience.ResilienceConfiguration

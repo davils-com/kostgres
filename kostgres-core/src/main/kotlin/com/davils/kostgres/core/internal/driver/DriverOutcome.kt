@@ -17,7 +17,7 @@
 package com.davils.kostgres.core.internal.driver
 
 internal sealed interface DriverOutcome<out T> {
-    class Done<out T>(val value: T) : DriverOutcome<T>
+    data class Done<out T>(val value: T) : DriverOutcome<T>
 
-    class Failed(val failure: DriverFailure) : DriverOutcome<Nothing>
+    data class Failed(val failure: DriverFailure) : DriverOutcome<Nothing>
 }

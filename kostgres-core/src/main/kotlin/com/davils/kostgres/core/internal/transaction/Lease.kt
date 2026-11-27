@@ -19,4 +19,4 @@ package com.davils.kostgres.core.internal.transaction
 import com.davils.kostgres.core.internal.node.Node
 import com.davils.kostgres.core.internal.session.SessionApi
 
-internal class Lease(val node: Node, val session: SessionApi)
+internal data class Lease(val node: Node, val session: SessionApi)

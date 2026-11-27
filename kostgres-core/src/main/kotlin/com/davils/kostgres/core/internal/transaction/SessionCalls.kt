@@ -50,11 +50,10 @@ internal class SessionCalls(
         return classified(outcome, phase)
     }
 
-    private fun <T> classified(outcome: DriverOutcome<T>, phase: Phase): Outcome<T, DatabaseFailure> =
-        when (outcome) {
-            is DriverOutcome.Done -> Outcome.Success(outcome.value)
-            is DriverOutcome.Failed -> Outcome.Failure(classifier.classify(outcome.failure, phase, state.isCancelled))
-        }
+    private fun <T> classified(outcome: DriverOutcome<T>, phase: Phase): Outcome<T, DatabaseFailure> = when (outcome) {
+        is DriverOutcome.Done -> Outcome.Success(outcome.value)
+        is DriverOutcome.Failed -> Outcome.Failure(classifier.classify(outcome.failure, phase, state.isCancelled))
+    }
 
     private fun interrupted() {
         state.cancel()

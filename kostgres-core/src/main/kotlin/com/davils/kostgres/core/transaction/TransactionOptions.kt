@@ -140,7 +140,11 @@ public class TransactionOptions internal constructor(builder: TransactionOptions
 
     override fun ValidationScope.validate() {
         if (!isOperation(operation)) {
-            fail(::operation, "must be 1 to $MAX_OPERATION_LENGTH letters, digits, dots and dashes", ViolationCodes.INVALID_NAME)
+            fail(
+                ::operation,
+                "must be 1 to $MAX_OPERATION_LENGTH letters, digits, dots and dashes",
+                ViolationCodes.INVALID_NAME,
+            )
         }
         positive(::lockTimeout, lockTimeout)
         positive(::statementTimeout, statementTimeout)

@@ -19,4 +19,4 @@ package com.davils.kostgres.core.internal.transaction
 import com.davils.kostgres.core.internal.tenancy.TenantScope
 import com.davils.kostgres.core.transaction.TransactionOptions
 
-internal class TransactionPlan(val options: TransactionOptions, val scope: TenantScope.Open)
+internal data class TransactionPlan(val options: TransactionOptions, val scope: TenantScope.Open)

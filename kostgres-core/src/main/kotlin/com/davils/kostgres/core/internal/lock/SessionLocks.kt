@@ -44,7 +44,12 @@ internal class SessionLocks(
         is PoolBorrow.Borrowed -> Outcome.Success(SessionHold(node, borrow.session, dispatcher, classifier))
     }
 
-    suspend fun <T> locked(key: LockKey, mode: LockMode, wait: Duration, block: suspend () -> T): Outcome<T, DatabaseFailure> {
+    suspend fun <T> locked(
+        key: LockKey,
+        mode: LockMode,
+        wait: Duration,
+        block: suspend () -> T,
+    ): Outcome<T, DatabaseFailure> {
         val hold = when (val held = hold()) {
             is Outcome.Success -> held.value
             is Outcome.Failure -> return held
@@ -60,7 +65,12 @@ internal class SessionLocks(
         }
     }
 
-    private suspend fun acquired(hold: SessionHold, key: LockKey, mode: LockMode, wait: Duration): Outcome<Unit, DatabaseFailure> {
+    private suspend fun acquired(
+        hold: SessionHold,
+        key: LockKey,
+        mode: LockMode,
+        wait: Duration,
+    ): Outcome<Unit, DatabaseFailure> {
         val deadline = Deadline.after(wait, timeSource)
         var pause = FIRST_PAUSE
         while (true) {
@@ -68,7 +78,11 @@ internal class SessionLocks(
                 is Outcome.Failure -> return attempt
                 is Outcome.Success -> if (attempt.value) return Outcome.Success(Unit)
             }
-            if (deadline.isExpired) return Outcome.Failure(DatabaseFailure.Timeout(TimeoutKind.Lock, Phase.Execute, wait))
+            if (deadline.isExpired) {
+                return Outcome.Failure(
+                    DatabaseFailure.Timeout(TimeoutKind.Lock, Phase.Execute, wait),
+                )
+            }
             delay(deadline.within(pause))
             pause = (pause * 2).coerceAtMost(LAST_PAUSE)
         }

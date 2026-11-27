@@ -19,7 +19,7 @@ package com.davils.kostgres.core.internal.node
 import com.davils.kostgres.core.failure.DatabaseFailure
 
 internal sealed interface Route {
-    class To(val node: Node) : Route
+    data class To(val node: Node) : Route
 
-    class Refused(val failure: DatabaseFailure) : Route
+    data class Refused(val failure: DatabaseFailure) : Route
 }

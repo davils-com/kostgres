@@ -74,5 +74,6 @@ public class TransactionDefaults internal constructor(builder: TransactionBuilde
         notLonger(::statementTimeout, statementTimeout, ::timeout)
     }
 
-    override fun toString(): String = "TransactionDefaults(isolation=$isolation, lockTimeout=$lockTimeout, statementTimeout=$statementTimeout, idleTimeout=$idleTimeout, timeout=$timeout)"
+    override fun toString(): String =
+        "TransactionDefaults(isolation=$isolation, lockTimeout=$lockTimeout, statementTimeout=$statementTimeout, idleTimeout=$idleTimeout, timeout=$timeout)"
 }

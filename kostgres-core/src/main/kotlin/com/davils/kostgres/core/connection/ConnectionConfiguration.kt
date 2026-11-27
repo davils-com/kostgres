@@ -136,5 +136,6 @@ public class ConnectionConfiguration internal constructor(builder: ConnectionBui
         fail(::loginTimeout, "must not be shorter than connectTimeout", ViolationCodes.TIMEOUT_ORDER)
     }
 
-    override fun toString(): String = "ConnectionConfiguration(connectTimeout=$connectTimeout, loginTimeout=$loginTimeout, socketTimeout=$socketTimeout, cancelTimeout=$cancelTimeout, isKeepAlive=$isKeepAlive, isTcpNoDelay=$isTcpNoDelay, prepareThreshold=$prepareThreshold, statementCacheSize=$statementCacheSize, isBatchRewritten=$isBatchRewritten, maxResultBuffer=$maxResultBuffer, fetchSize=$fetchSize)"
+    override fun toString(): String =
+        "ConnectionConfiguration(connectTimeout=$connectTimeout, loginTimeout=$loginTimeout, socketTimeout=$socketTimeout, cancelTimeout=$cancelTimeout, isKeepAlive=$isKeepAlive, isTcpNoDelay=$isTcpNoDelay, prepareThreshold=$prepareThreshold, statementCacheSize=$statementCacheSize, isBatchRewritten=$isBatchRewritten, maxResultBuffer=$maxResultBuffer, fetchSize=$fetchSize)"
 }

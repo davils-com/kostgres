@@ -43,11 +43,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.io.RawSink
 import kotlinx.io.RawSource
 import java.sql.Connection
-import kotlin.time.Duration
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.decrementAndFetch
 import kotlin.concurrent.atomics.incrementAndFetch
+import kotlin.time.Duration
 
 @OptIn(ExperimentalAtomicApi::class)
 internal class RunningTransaction(
@@ -87,8 +87,9 @@ internal class RunningTransaction(
         }
     }
 
-    override suspend fun <T : Any> single(statement: Statement, row: (Row) -> T): Outcome<T?, DatabaseFailure> =
-        traced(statement.kind) { session -> session.run { connection -> Executions.single(connection, statement, row) } }
+    override suspend fun <T : Any> single(statement: Statement, row: (Row) -> T): Outcome<T?, DatabaseFailure> = traced(
+        statement.kind,
+    ) { session -> session.run { connection -> Executions.single(connection, statement, row) } }
 
     override suspend fun batch(batch: Batch): Outcome<List<Long>, DatabaseFailure> =
         traced(batch.kind) { session -> session.run { connection -> Executions.batch(connection, batch) } }
@@ -116,7 +117,9 @@ internal class RunningTransaction(
 
     override suspend fun copyIn(statement: CopyStatement, source: RawSource): Outcome<Long, DatabaseFailure> {
         state.consume()
-        return traced(COPY) { session -> session.run { connection -> Executions.copyIn(connection, statement, source) } }
+        return traced(
+            COPY,
+        ) { session -> session.run { connection -> Executions.copyIn(connection, statement, source) } }
     }
 
     override suspend fun copyOut(statement: CopyStatement, sink: RawSink): Outcome<Long, DatabaseFailure> {
@@ -157,7 +160,12 @@ internal class RunningTransaction(
 
     suspend fun tightened(statement: Duration, lock: Duration): Outcome<Unit, DatabaseFailure> {
         val settings = buildMap {
-            if (statement < statementTimeout) put(TransactionSettings.STATEMENT_TIMEOUT, TransactionSettings.of(statement))
+            if (statement < statementTimeout) {
+                put(
+                    TransactionSettings.STATEMENT_TIMEOUT,
+                    TransactionSettings.of(statement),
+                )
+            }
             if (lock < lockTimeout) put(TransactionSettings.LOCK_TIMEOUT, TransactionSettings.of(lock))
         }
         if (settings.isEmpty()) return Outcome.Success(Unit)
@@ -199,7 +207,10 @@ internal class RunningTransaction(
         connection.createStatement().use { statement -> statement.execute(sql) }
     }
 
-    private suspend fun <T> traced(kind: String, action: (SessionApi) -> DriverOutcome<T>): Outcome<T, DatabaseFailure> {
+    private suspend fun <T> traced(
+        kind: String,
+        action: (SessionApi) -> DriverOutcome<T>,
+    ): Outcome<T, DatabaseFailure> {
         val span = telemetry.statement(kind) ?: return performed(action)
         val outcome = performed(action)
         telemetry.ended(span, (outcome as? Outcome.Failure)?.failure)
@@ -225,7 +236,9 @@ internal class RunningTransaction(
 
     private suspend fun reverted(name: String, failure: DatabaseFailure): Outcome<Nothing, DatabaseFailure> {
         if (state.isPoisoned) return Outcome.Failure(failure)
-        val reverted = calls.call(Phase.Execute) { session -> session.run { connection -> run(connection, ROLLBACK_TO + name) } }
+        val reverted = calls.call(
+            Phase.Execute,
+        ) { session -> session.run { connection -> run(connection, ROLLBACK_TO + name) } }
         if (reverted is Outcome.Success) state.recover()
         recorded(reverted)
         return Outcome.Failure(failure)

@@ -47,7 +47,9 @@ internal object RetryPolicy {
 
     fun isRetryable(failure: DatabaseFailure): Boolean = when (failure) {
         is DatabaseFailure.Server -> failure.condition in RETRIED
+
         is DatabaseFailure.Connection -> failure.phase != Phase.Commit
+
         is DatabaseFailure.Timeout, is DatabaseFailure.Rejected, is DatabaseFailure.Tls,
         is DatabaseFailure.Unsupported, is DatabaseFailure.Incompatible, is DatabaseFailure.Invalid,
         DatabaseFailure.NoReplica, DatabaseFailure.NoTenant, DatabaseFailure.ForeignTenant, DatabaseFailure.Closed,
@@ -56,8 +58,11 @@ internal object RetryPolicy {
 
     fun isServerFault(failure: DatabaseFailure): Boolean = when (failure) {
         is DatabaseFailure.Server -> failure.state.sqlClass in FAULTY
+
         is DatabaseFailure.Connection, is DatabaseFailure.Tls -> true
+
         is DatabaseFailure.Timeout -> failure.kind == TimeoutKind.Socket
+
         is DatabaseFailure.Rejected, is DatabaseFailure.Unsupported, is DatabaseFailure.Incompatible,
         is DatabaseFailure.Invalid, DatabaseFailure.NoReplica, DatabaseFailure.NoTenant, DatabaseFailure.ForeignTenant,
         DatabaseFailure.Closed,

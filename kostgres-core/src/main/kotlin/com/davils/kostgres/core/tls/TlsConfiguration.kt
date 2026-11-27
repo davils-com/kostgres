@@ -101,5 +101,6 @@ public class TlsConfiguration internal constructor(builder: TlsBuilder) : Valida
         fail(::negotiation, "needs the application protocol postgresql in the TLS context", ViolationCodes.TLS_MISMATCH)
     }
 
-    override fun toString(): String = "TlsConfiguration(isEnabled=$isEnabled, channelBinding=$channelBinding, negotiation=$negotiation)"
+    override fun toString(): String =
+        "TlsConfiguration(isEnabled=$isEnabled, channelBinding=$channelBinding, negotiation=$negotiation)"
 }

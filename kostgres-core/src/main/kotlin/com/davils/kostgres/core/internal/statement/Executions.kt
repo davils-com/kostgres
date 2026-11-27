@@ -56,15 +56,15 @@ internal object Executions {
             }
         }
 
-    fun batch(connection: Connection, batch: Batch): List<Long> = connection.prepareStatement(batch.compiled).use {
-        prepared ->
-        batch.rows.forEach { row ->
-            bind(prepared, row)
-            prepared.addBatch()
+    fun batch(connection: Connection, batch: Batch): List<Long> =
+        connection.prepareStatement(batch.compiled).use { prepared ->
+            batch.rows.forEach { row ->
+                bind(prepared, row)
+                prepared.addBatch()
+            }
+            val counts = prepared.executeLargeBatch()
+            counts.map { count -> count.coerceAtLeast(0) }
         }
-        val counts = prepared.executeLargeBatch()
-        counts.map { count -> count.coerceAtLeast(0) }
-    }
 
     fun open(connection: Connection, statement: Statement, fetchSize: Int): Cursor {
         val prepared = connection.prepareStatement(statement.compiled)

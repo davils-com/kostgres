@@ -133,6 +133,11 @@ style:
   UseDataClass:
     active: true
     excludes:
+      - '**/core/ServerInfo.kt'
+      - '**/credentials/Credentials.kt'
+      - '**/endpoint/ServerAddress.kt'
+      - '**/telemetry/DatabaseEvent.kt'
+      - '**/transaction/Commit.kt'
       - '**/pki/ServerMaterial.kt'
   # The compiler rejects an explicit Unit return type as redundant under warnings as errors.
   OptionalUnit:

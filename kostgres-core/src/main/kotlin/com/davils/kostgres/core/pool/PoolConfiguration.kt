@@ -127,5 +127,6 @@ public class PoolConfiguration internal constructor(builder: PoolBuilder) : Vali
         atLeast(::leakDetection, leak, MIN_LEAK_DETECTION)
     }
 
-    override fun toString(): String = "PoolConfiguration(maxSize=$maxSize, minIdle=$minIdle, borrowTimeout=$borrowTimeout, validationTimeout=$validationTimeout, maxLifetime=$maxLifetime, idleTimeout=$idleTimeout, keepalive=$keepalive, leakDetection=$leakDetection)"
+    override fun toString(): String =
+        "PoolConfiguration(maxSize=$maxSize, minIdle=$minIdle, borrowTimeout=$borrowTimeout, validationTimeout=$validationTimeout, maxLifetime=$maxLifetime, idleTimeout=$idleTimeout, keepalive=$keepalive, leakDetection=$leakDetection)"
 }

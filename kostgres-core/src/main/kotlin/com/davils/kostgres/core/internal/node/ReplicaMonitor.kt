@@ -80,12 +80,13 @@ internal class ReplicaMonitor(
         }
     }
 
-    private class Replay(val position: Position?, val delay: Duration?)
+    private data class Replay(val position: Position?, val delay: Duration?)
 
     companion object {
         const val PRIMARY_POSITION: String = "select pg_current_wal_lsn()::text"
-        const val REPLAY_POSITION: String = "select case when pg_is_in_recovery() then pg_last_wal_replay_lsn()::text " +
-            "end, case when pg_is_in_recovery() then (extract(epoch from now() - pg_last_xact_replay_timestamp()) " +
-            "* 1000)::bigint end"
+        const val REPLAY_POSITION: String =
+            "select case when pg_is_in_recovery() then pg_last_wal_replay_lsn()::text " +
+                "end, case when pg_is_in_recovery() then (extract(epoch from now() - pg_last_xact_replay_timestamp()) " +
+                "* 1000)::bigint end"
     }
 }

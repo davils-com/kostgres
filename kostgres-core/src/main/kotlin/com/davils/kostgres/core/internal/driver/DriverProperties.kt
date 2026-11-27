@@ -42,11 +42,34 @@ internal object DriverProperties {
     const val DISABLED: String = "disable"
     const val UNLIMITED: String = "0"
 
-    fun of(configuration: DatabaseConfiguration, role: NodeRole): Map<String, String> = buildMap {
-        putAll(hardened(configuration, role))
-        putAll(tuned(configuration.connection, configuration.profile))
-        putAll(transport(configuration.tls))
-        configuration.endpoint.schema?.let { schema -> put(CURRENT_SCHEMA, schema.value) }
+    private const val CONNECT_TIMEOUT: String = "connectTimeout"
+    private const val LOGIN_TIMEOUT: String = "loginTimeout"
+    private const val CANCEL_SIGNAL_TIMEOUT: String = "cancelSignalTimeout"
+    private const val TCP_KEEP_ALIVE: String = "tcpKeepAlive"
+    private const val TCP_NO_DELAY: String = "tcpNoDelay"
+    private const val BINARY_TRANSFER: String = "binaryTransfer"
+    private const val REWRITE_BATCHED_INSERTS: String = "reWriteBatchedInserts"
+    private const val DEFAULT_ROW_FETCH_SIZE: String = "defaultRowFetchSize"
+    private const val MAX_RESULT_BUFFER: String = "maxResultBuffer"
+    private const val CURRENT_SCHEMA: String = "currentSchema"
+    private const val ASSUME_MIN_SERVER_VERSION: String = "assumeMinServerVersion"
+    private const val GSS_ENCRYPTION_MODE: String = "gssEncMode"
+    private const val JAAS_LOGIN: String = "jaasLogin"
+    private const val LOG_SERVER_ERROR_DETAIL: String = "logServerErrorDetail"
+    private const val HOST_RECHECK_SECONDS: String = "hostRecheckSeconds"
+    private const val LOAD_BALANCE_HOSTS: String = "loadBalanceHosts"
+    private const val AUTOSAVE: String = "autosave"
+    private const val NEVER: String = "never"
+    private const val CLEANUP_SAVEPOINTS: String = "cleanupSavepoints"
+    private const val SSL_NEGOTIATION: String = "sslNegotiation"
+    private const val CHANNEL_BINDING: String = "channelBinding"
+
+    fun of(configuration: DatabaseConfiguration, role: NodeRole): Map<String, String> {
+        val schema = configuration.endpoint.schema?.let { name -> mapOf(CURRENT_SCHEMA to name.value) }
+        return hardened(configuration, role) +
+            tuned(configuration.connection, configuration.profile) +
+            transport(configuration.tls) +
+            schema.orEmpty()
     }
 
     fun authenticated(user: String, password: String?): Map<String, String> = mapOf(
@@ -74,18 +97,21 @@ internal object DriverProperties {
         CLEANUP_SAVEPOINTS to false.toString(),
     )
 
-    private fun tuned(connection: ConnectionConfiguration, profile: Profile): Map<String, String> = buildMap {
-        put(CONNECT_TIMEOUT, secondsOf(connection.connectTimeout))
-        put(LOGIN_TIMEOUT, secondsOf(connection.loginTimeout))
-        put(SOCKET_TIMEOUT, secondsOf(connection.socketTimeout))
-        put(CANCEL_SIGNAL_TIMEOUT, secondsOf(connection.cancelTimeout))
-        put(TCP_KEEP_ALIVE, connection.isKeepAlive.toString())
-        put(TCP_NO_DELAY, connection.isTcpNoDelay.toString())
-        put(PREPARE_THRESHOLD, connection.prepareThreshold.toString())
-        put(STATEMENT_CACHE_QUERIES, statementCacheOf(connection, profile))
-        put(REWRITE_BATCHED_INSERTS, connection.isBatchRewritten.toString())
-        put(DEFAULT_ROW_FETCH_SIZE, connection.fetchSize.toString())
-        connection.maxResultBuffer?.let { buffer -> put(MAX_RESULT_BUFFER, buffer.bytes.toString()) }
+    private fun tuned(connection: ConnectionConfiguration, profile: Profile): Map<String, String> {
+        val buffer = connection.maxResultBuffer?.let { limit -> mapOf(MAX_RESULT_BUFFER to limit.bytes.toString()) }
+        val tuned = mapOf(
+            CONNECT_TIMEOUT to secondsOf(connection.connectTimeout),
+            LOGIN_TIMEOUT to secondsOf(connection.loginTimeout),
+            SOCKET_TIMEOUT to secondsOf(connection.socketTimeout),
+            CANCEL_SIGNAL_TIMEOUT to secondsOf(connection.cancelTimeout),
+            TCP_KEEP_ALIVE to connection.isKeepAlive.toString(),
+            TCP_NO_DELAY to connection.isTcpNoDelay.toString(),
+            PREPARE_THRESHOLD to connection.prepareThreshold.toString(),
+            STATEMENT_CACHE_QUERIES to statementCacheOf(connection, profile),
+            REWRITE_BATCHED_INSERTS to connection.isBatchRewritten.toString(),
+            DEFAULT_ROW_FETCH_SIZE to connection.fetchSize.toString(),
+        )
+        return tuned + buffer.orEmpty()
     }
 
     private fun statementCacheOf(connection: ConnectionConfiguration, profile: Profile): String {
@@ -104,32 +130,10 @@ internal object DriverProperties {
     }
 
     private fun modeOf(tls: TlsConfiguration): String {
-        val isVerified = tls.context?.configuration?.isHostnameVerified == true
-        if (isVerified) return VERIFY_FULL
+        val configuration = tls.context?.configuration
+        if (configuration?.isHostnameVerified == true) return VERIFY_FULL
         return REQUIRE
     }
 
     private fun secondsOf(duration: Duration): String = duration.inWholeSeconds.toString()
-
-    private const val CONNECT_TIMEOUT: String = "connectTimeout"
-    private const val LOGIN_TIMEOUT: String = "loginTimeout"
-    private const val CANCEL_SIGNAL_TIMEOUT: String = "cancelSignalTimeout"
-    private const val TCP_KEEP_ALIVE: String = "tcpKeepAlive"
-    private const val TCP_NO_DELAY: String = "tcpNoDelay"
-    private const val BINARY_TRANSFER: String = "binaryTransfer"
-    private const val REWRITE_BATCHED_INSERTS: String = "reWriteBatchedInserts"
-    private const val DEFAULT_ROW_FETCH_SIZE: String = "defaultRowFetchSize"
-    private const val MAX_RESULT_BUFFER: String = "maxResultBuffer"
-    private const val CURRENT_SCHEMA: String = "currentSchema"
-    private const val ASSUME_MIN_SERVER_VERSION: String = "assumeMinServerVersion"
-    private const val GSS_ENCRYPTION_MODE: String = "gssEncMode"
-    private const val JAAS_LOGIN: String = "jaasLogin"
-    private const val LOG_SERVER_ERROR_DETAIL: String = "logServerErrorDetail"
-    private const val HOST_RECHECK_SECONDS: String = "hostRecheckSeconds"
-    private const val LOAD_BALANCE_HOSTS: String = "loadBalanceHosts"
-    private const val AUTOSAVE: String = "autosave"
-    private const val NEVER: String = "never"
-    private const val CLEANUP_SAVEPOINTS: String = "cleanupSavepoints"
-    private const val SSL_NEGOTIATION: String = "sslNegotiation"
-    private const val CHANNEL_BINDING: String = "channelBinding"
 }

@@ -19,7 +19,7 @@ package com.davils.kostgres.core.internal.tenancy
 import com.davils.kostgres.core.failure.DatabaseFailure
 
 internal sealed interface TenantScope {
-    class Open(val tenant: String?, val settings: Map<String, String>) : TenantScope
+    data class Open(val tenant: String?, val settings: Map<String, String>) : TenantScope
 
-    class Refused(val failure: DatabaseFailure) : TenantScope
+    data class Refused(val failure: DatabaseFailure) : TenantScope
 }

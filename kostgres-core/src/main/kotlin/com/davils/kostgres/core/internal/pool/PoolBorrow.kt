@@ -20,7 +20,7 @@ import com.davils.kostgres.core.failure.DatabaseFailure
 import com.davils.kostgres.core.internal.session.SessionApi
 
 internal sealed interface PoolBorrow {
-    class Borrowed(val session: SessionApi) : PoolBorrow
+    data class Borrowed(val session: SessionApi) : PoolBorrow
 
-    class Refused(val failure: DatabaseFailure) : PoolBorrow
+    data class Refused(val failure: DatabaseFailure) : PoolBorrow
 }

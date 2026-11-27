@@ -20,7 +20,7 @@ import com.davils.kostgres.core.internal.connector.ConnectorApi
 import com.davils.kostgres.core.internal.connector.Handshake
 import com.davils.kostgres.core.internal.pool.PoolApi
 
-internal class DatabaseSeams(
+internal data class DatabaseSeams(
     val primary: PoolApi,
     val replicas: List<PoolApi>,
     val handshake: Handshake,

@@ -87,10 +87,14 @@ internal class TransactionState {
         )
 
         fun endsSession(failure: DatabaseFailure): Boolean = when (failure) {
-            is DatabaseFailure.Server -> failure.condition in FATAL ||
+            is DatabaseFailure.Server ->
+                failure.condition in FATAL ||
                 failure.state.sqlClass == SqlClass.ConnectionException
+
             is DatabaseFailure.Timeout -> failure.kind in ENDING_TIMEOUTS
+
             is DatabaseFailure.Connection, is DatabaseFailure.Tls -> true
+
             is DatabaseFailure.Rejected, is DatabaseFailure.Unsupported, is DatabaseFailure.Incompatible,
             is DatabaseFailure.Invalid, DatabaseFailure.NoReplica, DatabaseFailure.NoTenant,
             DatabaseFailure.ForeignTenant, DatabaseFailure.Closed,

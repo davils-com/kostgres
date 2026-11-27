@@ -16,4 +16,4 @@
 
 package com.davils.kostgres.core.internal.statement
 
-internal class Collected<T>(val values: List<T>, val isComplete: Boolean)
+internal data class Collected<T>(val values: List<T>, val isComplete: Boolean)

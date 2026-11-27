@@ -107,6 +107,9 @@ public class ResilienceBuilder internal constructor() : ValidatingBuilder<Resili
          *
          * @since 1.0.0
          */
-        public val DEFAULT_BACKOFF: Backoff = exponential(initial = 20.milliseconds, maximum = 1.seconds).jittered(Jitter.Equal)
+        public val DEFAULT_BACKOFF: Backoff = exponential(
+            initial = 20.milliseconds,
+            maximum = 1.seconds,
+        ).jittered(Jitter.Equal)
     }
 }
