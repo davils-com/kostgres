@@ -1,0 +1,110 @@
+public final class com/davils/kostgres/outbox/DeadLetter {
+	public final fun getAttempts ()I
+	public final fun getCreatedAt ()Lkotlin/time/Instant;
+	public final fun getError ()Ljava/lang/String;
+	public final fun getFailedAt ()Lkotlin/time/Instant;
+	public final fun getId ()Lkotlin/uuid/Uuid;
+	public final fun getMessage ()Lcom/davils/kostgres/outbox/OutboxMessage;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kostgres/outbox/Delivery {
+	public final fun getAttempt ()I
+	public final fun getCreatedAt ()Lkotlin/time/Instant;
+	public final fun getId ()Lkotlin/uuid/Uuid;
+	public final fun getMessage ()Lcom/davils/kostgres/outbox/OutboxMessage;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kostgres/outbox/Inbox {
+	public final fun getConsumer ()Ljava/lang/String;
+	public final fun once (Lcom/davils/kostgres/core/transaction/Transaction;Lkotlin/uuid/Uuid;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun prune (Lkotlin/time/Instant;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kostgres/outbox/Outbox {
+	public final fun deadLetters (ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun deadLetters$default (Lcom/davils/kostgres/outbox/Outbox;ILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun enqueue (Lcom/davils/kostgres/core/transaction/Transaction;Lcom/davils/kostgres/outbox/OutboxMessage;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getConfiguration ()Lcom/davils/kostgres/outbox/OutboxConfiguration;
+	public final fun inbox (Ljava/lang/String;)Lcom/davils/kostgres/outbox/Inbox;
+	public final fun migrations-6uUsF54 (Ljava/lang/String;)Lcom/davils/kostgres/migration/MigrationSource;
+	public static synthetic fun migrations-6uUsF54$default (Lcom/davils/kostgres/outbox/Outbox;Ljava/lang/String;ILjava/lang/Object;)Lcom/davils/kostgres/migration/MigrationSource;
+	public final fun migrator-ikId2ms (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lcom/davils/kostgres/migration/Migrator;
+	public static synthetic fun migrator-ikId2ms$default (Lcom/davils/kostgres/outbox/Outbox;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/davils/kostgres/migration/Migrator;
+	public final fun relay (Lkotlinx/coroutines/CoroutineScope;Lcom/davils/kostgres/outbox/Publisher;)Lcom/davils/kostgres/outbox/Relay;
+	public final fun requeue (Lkotlin/uuid/Uuid;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kostgres/outbox/OutboxBuilder : com/davils/kore/core/dsl/ValidatingBuilder {
+	public synthetic fun assemble ()Lcom/davils/kore/core/validation/Validatable;
+	protected fun assemble ()Lcom/davils/kostgres/outbox/OutboxConfiguration;
+	public final fun getBatchSize ()I
+	public final fun getLease-UwyO8pc ()J
+	public final fun getMaxAttempts ()I
+	public final fun getMaxRetry-UwyO8pc ()J
+	public final fun getPollInterval-UwyO8pc ()J
+	public final fun getPublishTimeout-UwyO8pc ()J
+	public final fun getRetry-UwyO8pc ()J
+	public final fun getSchema-Q6ycpEs ()Ljava/lang/String;
+	protected fun getSubject ()Ljava/lang/String;
+	public final fun setBatchSize (I)V
+	public final fun setLease-LRDsOJo (J)V
+	public final fun setMaxAttempts (I)V
+	public final fun setMaxRetry-LRDsOJo (J)V
+	public final fun setPollInterval-LRDsOJo (J)V
+	public final fun setPublishTimeout-LRDsOJo (J)V
+	public final fun setRetry-LRDsOJo (J)V
+	public final fun setSchema-2rosR04 (Ljava/lang/String;)V
+}
+
+public final class com/davils/kostgres/outbox/OutboxConfiguration : com/davils/kore/core/validation/Validatable {
+	public final fun getBatchSize ()I
+	public final fun getLease-UwyO8pc ()J
+	public final fun getMaxAttempts ()I
+	public final fun getMaxRetry-UwyO8pc ()J
+	public final fun getPollInterval-UwyO8pc ()J
+	public final fun getPublishTimeout-UwyO8pc ()J
+	public final fun getRetry-UwyO8pc ()J
+	public final fun getSchema-Q6ycpEs ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
+}
+
+public final class com/davils/kostgres/outbox/OutboxMessage {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;[B)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKey ()Ljava/lang/String;
+	public final fun getPayload ()[B
+	public final fun getTopic ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kostgres/outbox/OutboxesKt {
+	public static final fun outbox (Lcom/davils/kostgres/core/Database;Lkotlin/jvm/functions/Function1;)Lcom/davils/kostgres/outbox/Outbox;
+	public static synthetic fun outbox$default (Lcom/davils/kostgres/core/Database;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/davils/kostgres/outbox/Outbox;
+}
+
+public abstract interface com/davils/kostgres/outbox/Publisher {
+	public abstract fun publish (Lcom/davils/kostgres/outbox/Delivery;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/davils/kostgres/outbox/Relay : java/lang/AutoCloseable {
+	public fun close ()V
+	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun stop-VtjQ1oo (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kostgres/outbox/RelayState : java/lang/Enum {
+	public static final field Closed Lcom/davils/kostgres/outbox/RelayState;
+	public static final field Failing Lcom/davils/kostgres/outbox/RelayState;
+	public static final field Relaying Lcom/davils/kostgres/outbox/RelayState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/davils/kostgres/outbox/RelayState;
+	public static fun values ()[Lcom/davils/kostgres/outbox/RelayState;
+}
+

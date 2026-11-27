@@ -1,0 +1,156 @@
+public final class com/davils/kostgres/migration/Drift {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/davils/kostgres/migration/DriftKind;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getKind ()Lcom/davils/kostgres/migration/DriftKind;
+	public final fun getVersion ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kostgres/migration/DriftKind : java/lang/Enum {
+	public static final field Checksum Lcom/davils/kostgres/migration/DriftKind;
+	public static final field Description Lcom/davils/kostgres/migration/DriftKind;
+	public static final field Failed Lcom/davils/kostgres/migration/DriftKind;
+	public static final field Missing Lcom/davils/kostgres/migration/DriftKind;
+	public static final field Other Lcom/davils/kostgres/migration/DriftKind;
+	public static final field Type Lcom/davils/kostgres/migration/DriftKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/davils/kostgres/migration/DriftKind;
+	public static fun values ()[Lcom/davils/kostgres/migration/DriftKind;
+}
+
+public final class com/davils/kostgres/migration/InMemorySourceBuilder {
+	public final fun sql (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+}
+
+public final class com/davils/kostgres/migration/Migrated {
+	public synthetic fun <init> (Ljava/util/List;Ljava/lang/String;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getApplied ()Ljava/util/List;
+	public final fun getDuration-UwyO8pc ()J
+	public final fun getVersion ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kostgres/migration/Migration {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChecksum ()Ljava/lang/String;
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getScript ()Ljava/lang/String;
+	public final fun getVersion ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface com/davils/kostgres/migration/MigrationFailure {
+}
+
+public final class com/davils/kostgres/migration/MigrationFailure$Database : com/davils/kostgres/migration/MigrationFailure {
+	public fun <init> (Lcom/davils/kostgres/core/failure/DatabaseFailure;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFailure ()Lcom/davils/kostgres/core/failure/DatabaseFailure;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kostgres/migration/MigrationFailure$Drifted : com/davils/kostgres/migration/MigrationFailure {
+	public fun <init> (Ljava/util/List;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDrifts ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kostgres/migration/MigrationFailure$Engine : com/davils/kostgres/migration/MigrationFailure {
+	public fun <init> (Ljava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kostgres/migration/MigrationFailure$Source : com/davils/kostgres/migration/MigrationFailure {
+	public fun <init> (Ljava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface com/davils/kostgres/migration/MigrationSource {
+	public abstract fun migrations ()Ljava/util/List;
+}
+
+public final class com/davils/kostgres/migration/MigrationsKt {
+	public static final fun classpath (Ljava/lang/ClassLoader;Ljava/util/List;)Lcom/davils/kostgres/migration/MigrationSource;
+	public static final fun inMemory (Lkotlin/jvm/functions/Function1;)Lcom/davils/kostgres/migration/MigrationSource;
+}
+
+public final class com/davils/kostgres/migration/Migrator : com/davils/kollect/core/health/HealthIndicator {
+	public fun check (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getConfiguration ()Lcom/davils/kostgres/migration/MigratorConfiguration;
+	public final fun migrate (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun migrateTenants (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun plan (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun toString ()Ljava/lang/String;
+	public final fun validate (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun version (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/davils/kostgres/migration/MigratorBuilder : com/davils/kore/core/dsl/ValidatingBuilder {
+	public synthetic fun assemble ()Lcom/davils/kore/core/validation/Validatable;
+	protected fun assemble ()Lcom/davils/kostgres/migration/MigratorConfiguration;
+	public final fun getLockTimeout-UwyO8pc ()J
+	public final fun getOwner ()Lcom/davils/kostgres/core/credentials/Credentials;
+	public final fun getSchema-w6bWKC0 ()Ljava/lang/String;
+	public final fun getStatementTimeout-UwyO8pc ()J
+	protected fun getSubject ()Ljava/lang/String;
+	public final fun getTable-Q6ycpEs ()Ljava/lang/String;
+	public final fun isSchemaCreated ()Z
+	public final fun setLockTimeout-LRDsOJo (J)V
+	public final fun setOwner (Lcom/davils/kostgres/core/credentials/Credentials;)V
+	public final fun setSchema-6uUsF54 (Ljava/lang/String;)V
+	public final fun setSchemaCreated (Z)V
+	public final fun setStatementTimeout-LRDsOJo (J)V
+	public final fun setTable-2rosR04 (Ljava/lang/String;)V
+}
+
+public final class com/davils/kostgres/migration/MigratorConfiguration : com/davils/kore/core/validation/Validatable {
+	public final fun getLockTimeout-UwyO8pc ()J
+	public final fun getOwner ()Lcom/davils/kostgres/core/credentials/Credentials;
+	public final fun getSchema-w6bWKC0 ()Ljava/lang/String;
+	public final fun getStatementTimeout-UwyO8pc ()J
+	public final fun getTable-Q6ycpEs ()Ljava/lang/String;
+	public final fun isSchemaCreated ()Z
+	public fun toString ()Ljava/lang/String;
+	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
+}
+
+public final class com/davils/kostgres/migration/MigratorsKt {
+	public static final fun migrator (Lcom/davils/kostgres/core/Database;Lcom/davils/kostgres/migration/MigrationSource;Lkotlin/jvm/functions/Function1;)Lcom/davils/kostgres/migration/Migrator;
+	public static synthetic fun migrator$default (Lcom/davils/kostgres/core/Database;Lcom/davils/kostgres/migration/MigrationSource;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/davils/kostgres/migration/Migrator;
+}
+
+public final class com/davils/kostgres/migration/Plan {
+	public fun <init> (Ljava/util/List;Ljava/util/List;Ljava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDrifts ()Ljava/util/List;
+	public final fun getPending ()Ljava/util/List;
+	public final fun getVersion ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isCurrent ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kostgres/migration/Step {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getVersion ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+

@@ -1,0 +1,84 @@
+public final class com/davils/kostgres/exposed/ExposedBuilder : com/davils/kore/core/dsl/ValidatingBuilder {
+	public synthetic fun assemble ()Lcom/davils/kore/core/validation/Validatable;
+	protected fun assemble ()Lcom/davils/kostgres/exposed/ExposedConfiguration;
+	public final fun getFetchSize ()I
+	public final fun getStreamBuffer ()I
+	protected fun getSubject ()Ljava/lang/String;
+	public final fun isNestedTransactionsEnabled ()Z
+	public final fun setFetchSize (I)V
+	public final fun setNestedTransactionsEnabled (Z)V
+	public final fun setStreamBuffer (I)V
+}
+
+public final class com/davils/kostgres/exposed/ExposedConfiguration : com/davils/kore/core/validation/Validatable {
+	public final fun getFetchSize ()I
+	public final fun getStreamBuffer ()I
+	public final fun isNestedTransactionsEnabled ()Z
+	public fun toString ()Ljava/lang/String;
+	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
+}
+
+public final class com/davils/kostgres/exposed/ExposedDatabase : java/lang/AutoCloseable {
+	public fun close ()V
+	public final fun getConfiguration ()Lcom/davils/kostgres/exposed/ExposedConfiguration;
+	public final fun read (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun read$default (Lcom/davils/kostgres/exposed/ExposedDatabase;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun run (Lcom/davils/kostgres/core/transaction/Transaction;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun stream (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun stream$default (Lcom/davils/kostgres/exposed/ExposedDatabase;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public fun toString ()Ljava/lang/String;
+	public final fun transaction (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun transaction$default (Lcom/davils/kostgres/exposed/ExposedDatabase;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class com/davils/kostgres/exposed/ExposedsKt {
+	public static final fun exposed (Lcom/davils/kostgres/core/Database;Lkotlin/jvm/functions/Function1;)Lcom/davils/kostgres/exposed/ExposedDatabase;
+	public static synthetic fun exposed$default (Lcom/davils/kostgres/core/Database;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/davils/kostgres/exposed/ExposedDatabase;
+}
+
+public final class com/davils/kostgres/exposed/column/ColumnsKt {
+	public static final fun cidr (Lorg/jetbrains/exposed/v1/core/Table;Ljava/lang/String;)Lorg/jetbrains/exposed/v1/core/Column;
+	public static final fun citext (Lorg/jetbrains/exposed/v1/core/Table;Ljava/lang/String;)Lorg/jetbrains/exposed/v1/core/Column;
+	public static final fun inet (Lorg/jetbrains/exposed/v1/core/Table;Ljava/lang/String;)Lorg/jetbrains/exposed/v1/core/Column;
+	public static final fun inetInterface (Lorg/jetbrains/exposed/v1/core/Table;Ljava/lang/String;)Lorg/jetbrains/exposed/v1/core/Column;
+	public static final fun instant (Lorg/jetbrains/exposed/v1/core/Table;Ljava/lang/String;)Lorg/jetbrains/exposed/v1/core/Column;
+	public static final fun ltree (Lorg/jetbrains/exposed/v1/core/Table;Ljava/lang/String;)Lorg/jetbrains/exposed/v1/core/Column;
+	public static final fun tsvector (Lorg/jetbrains/exposed/v1/core/Table;Ljava/lang/String;)Lorg/jetbrains/exposed/v1/core/Column;
+}
+
+public final class com/davils/kostgres/exposed/paging/Keyset {
+	public fun <init> (Ljava/lang/Object;Ljava/lang/Object;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFirst ()Ljava/lang/Object;
+	public final fun getSecond ()Ljava/lang/Object;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kostgres/exposed/paging/Page {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getItems ()Ljava/util/List;
+	public final fun getNext ()Ljava/lang/Object;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kostgres/exposed/paging/PagingKt {
+	public static final field DEFAULT_PAGE_SIZE I
+	public static final field MAX_PAGE_SIZE I
+	public static final fun page (Lorg/jetbrains/exposed/v1/jdbc/Query;Lorg/jetbrains/exposed/v1/core/Column;Ljava/lang/Comparable;ILorg/jetbrains/exposed/v1/core/SortOrder;Lkotlin/jvm/functions/Function1;)Lcom/davils/kostgres/exposed/paging/Page;
+	public static final fun page (Lorg/jetbrains/exposed/v1/jdbc/Query;Lorg/jetbrains/exposed/v1/core/Column;Lorg/jetbrains/exposed/v1/core/Column;Lcom/davils/kostgres/exposed/paging/Keyset;ILorg/jetbrains/exposed/v1/core/SortOrder;Lkotlin/jvm/functions/Function1;)Lcom/davils/kostgres/exposed/paging/Page;
+	public static synthetic fun page$default (Lorg/jetbrains/exposed/v1/jdbc/Query;Lorg/jetbrains/exposed/v1/core/Column;Ljava/lang/Comparable;ILorg/jetbrains/exposed/v1/core/SortOrder;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/davils/kostgres/exposed/paging/Page;
+	public static synthetic fun page$default (Lorg/jetbrains/exposed/v1/jdbc/Query;Lorg/jetbrains/exposed/v1/core/Column;Lorg/jetbrains/exposed/v1/core/Column;Lcom/davils/kostgres/exposed/paging/Keyset;ILorg/jetbrains/exposed/v1/core/SortOrder;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/davils/kostgres/exposed/paging/Page;
+}
+
+public class com/davils/kostgres/exposed/table/KostgresTable : org/jetbrains/exposed/v1/core/Table {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCreatedAt ()Lorg/jetbrains/exposed/v1/core/Column;
+	public final fun getId ()Lorg/jetbrains/exposed/v1/core/Column;
+	public fun getPrimaryKey ()Lorg/jetbrains/exposed/v1/core/Table$PrimaryKey;
+	public final fun getUpdatedAt ()Lorg/jetbrains/exposed/v1/core/Column;
+	public final fun updatedAtTrigger ()Ljava/util/List;
+}
+

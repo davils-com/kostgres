@@ -1,0 +1,19 @@
+public final class com/davils/kostgres/environment/EnvironmentsKt {
+	public static final fun fromEnvironment (Lcom/davils/kostgres/core/DatabaseBuilder;Lcom/davils/knot/environment/Environment;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun fromEnvironment$default (Lcom/davils/kostgres/core/DatabaseBuilder;Lcom/davils/knot/environment/Environment;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+}
+
+public final class com/davils/kostgres/environment/PostgresEnvironment : com/davils/knot/environment/schema/EnvironmentSchema {
+	public static final field INSTANCE Lcom/davils/kostgres/environment/PostgresEnvironment;
+	public final fun getApplicationName ()Lcom/davils/knot/environment/schema/Setting;
+	public final fun getChannelBinding ()Lcom/davils/knot/environment/schema/Setting;
+	public final fun getConnectTimeout ()Lcom/davils/knot/environment/schema/Setting;
+	public final fun getDatabase ()Lcom/davils/knot/environment/schema/Setting;
+	public final fun getHost ()Lcom/davils/knot/environment/schema/Setting;
+	public final fun getPassword ()Lcom/davils/knot/environment/schema/Setting;
+	public final fun getPort ()Lcom/davils/knot/environment/schema/Setting;
+	public final fun getSslMode ()Lcom/davils/knot/environment/schema/Setting;
+	public final fun getSslNegotiation ()Lcom/davils/knot/environment/schema/Setting;
+	public final fun getUser ()Lcom/davils/knot/environment/schema/Setting;
+}
+

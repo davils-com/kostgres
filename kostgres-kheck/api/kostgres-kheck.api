@@ -1,0 +1,6 @@
+public final class com/davils/kostgres/kheck/DatabaseLogsKt {
+	public static final fun log (Lcom/davils/kheck/api/Logger;Lcom/davils/kostgres/core/telemetry/DatabaseEvent;)V
+	public static final fun logDatabaseEvents (Lcom/davils/konfetti/core/EventBus;Lcom/davils/kheck/api/Logger;Lkotlinx/coroutines/CoroutineScope;Ljava/lang/String;)Lcom/davils/konfetti/core/consume/Consumption;
+	public static synthetic fun logDatabaseEvents$default (Lcom/davils/konfetti/core/EventBus;Lcom/davils/kheck/api/Logger;Lkotlinx/coroutines/CoroutineScope;Ljava/lang/String;ILjava/lang/Object;)Lcom/davils/konfetti/core/consume/Consumption;
+}
+

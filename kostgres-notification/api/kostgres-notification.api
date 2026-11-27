@@ -1,0 +1,86 @@
+public abstract interface com/davils/kostgres/notification/Notification {
+}
+
+public final class com/davils/kostgres/notification/Notification$Lagged : com/davils/kostgres/notification/Notification {
+	public fun <init> (J)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMissed ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kostgres/notification/Notification$Message : com/davils/kostgres/notification/Notification {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChannel-Q6ycpEs ()Ljava/lang/String;
+	public final fun getOrigin ()I
+	public final fun getPayload ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kostgres/notification/Notification$Reconnected : com/davils/kostgres/notification/Notification {
+	public static final field INSTANCE Lcom/davils/kostgres/notification/Notification$Reconnected;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kostgres/notification/Notification$Subscribed : com/davils/kostgres/notification/Notification {
+	public static final field INSTANCE Lcom/davils/kostgres/notification/Notification$Subscribed;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kostgres/notification/NotificationsKt {
+	public static final fun notifier (Lcom/davils/kostgres/core/Database;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function1;)Lcom/davils/kostgres/notification/Notifier;
+	public static synthetic fun notifier$default (Lcom/davils/kostgres/core/Database;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/davils/kostgres/notification/Notifier;
+	public static final fun notify-LHkmZbM (Lcom/davils/kostgres/core/transaction/Transaction;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun notify-LHkmZbM$default (Lcom/davils/kostgres/core/transaction/Transaction;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class com/davils/kostgres/notification/Notifier : java/lang/AutoCloseable {
+	public fun close ()V
+	public final fun getConfiguration ()Lcom/davils/kostgres/notification/NotifierConfiguration;
+	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun listen (Ljava/util/Set;)Lcom/davils/kore/core/outcome/Outcome;
+	public final fun notify-K61d1Ak (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun notify-K61d1Ak$default (Lcom/davils/kostgres/notification/Notifier;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kostgres/notification/NotifierBuilder : com/davils/kore/core/dsl/ValidatingBuilder {
+	public synthetic fun assemble ()Lcom/davils/kore/core/validation/Validatable;
+	protected fun assemble ()Lcom/davils/kostgres/notification/NotifierConfiguration;
+	public final fun getBufferCapacity ()I
+	public final fun getMaxRetry-UwyO8pc ()J
+	public final fun getPollInterval-UwyO8pc ()J
+	public final fun getRetry-UwyO8pc ()J
+	protected fun getSubject ()Ljava/lang/String;
+	public final fun setBufferCapacity (I)V
+	public final fun setMaxRetry-LRDsOJo (J)V
+	public final fun setPollInterval-LRDsOJo (J)V
+	public final fun setRetry-LRDsOJo (J)V
+}
+
+public final class com/davils/kostgres/notification/NotifierConfiguration : com/davils/kore/core/validation/Validatable {
+	public final fun getBufferCapacity ()I
+	public final fun getMaxRetry-UwyO8pc ()J
+	public final fun getPollInterval-UwyO8pc ()J
+	public final fun getRetry-UwyO8pc ()J
+	public fun toString ()Ljava/lang/String;
+	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
+}
+
+public final class com/davils/kostgres/notification/NotifierState : java/lang/Enum {
+	public static final field Closed Lcom/davils/kostgres/notification/NotifierState;
+	public static final field Connecting Lcom/davils/kostgres/notification/NotifierState;
+	public static final field Idle Lcom/davils/kostgres/notification/NotifierState;
+	public static final field Listening Lcom/davils/kostgres/notification/NotifierState;
+	public static final field Reconnecting Lcom/davils/kostgres/notification/NotifierState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/davils/kostgres/notification/NotifierState;
+	public static fun values ()[Lcom/davils/kostgres/notification/NotifierState;
+}
+
