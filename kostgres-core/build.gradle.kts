@@ -51,3 +51,7 @@ configurations.matching { configuration -> configuration.name in testConfigurati
     dependencies.add(project.dependencies.create(libs.kotlinx.coroutines.test.get()))
     dependencies.add(project.dependencies.create(libs.konfetti.testing.get()))
 }
+
+configurations.matching { configuration -> configuration.name == "integrationTestImplementation" }.configureEach {
+    dependencies.add(project.dependencies.project(mapOf("path" to ":kostgres-fixture")))
+}
