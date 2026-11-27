@@ -47,10 +47,12 @@ class DedicatedIntegrationTest : FunSpec({
         val name = server.createDatabase()
         val database = TestDatabases.secured(this, server, name)
         try {
-            val own = database.sessions.dedicated().shouldBeInstanceOf<Outcome.Success<Connection>>().value
+            val opened = database.sessions.dedicated()
+            val own = opened.shouldBeInstanceOf<Outcome.Success<Connection>>().value
             own.use { connection -> connection.currentUser() shouldBe Roles.APPLICATION }
             val owner = Credentials.Password(Roles.OWNER, SecretText.of(Roles.PASSWORD))
-            val owned = database.sessions.dedicated(owner).shouldBeInstanceOf<Outcome.Success<Connection>>().value
+            val openedAsOwner = database.sessions.dedicated(owner)
+            val owned = openedAsOwner.shouldBeInstanceOf<Outcome.Success<Connection>>().value
             owned.use { connection -> connection.currentUser() shouldBe Roles.OWNER }
         } finally {
             database.close()
