@@ -36,7 +36,9 @@ Knot is reached only through the optional `kostgres-shutdown` and `kostgres-envi
 The root package of a module is `com.davils.kostgres.<module without kostgres- and without hyphens>`, such as
 `com.davils.kostgres.core` or `com.davils.kostgres.notification`. Its Java module, declared in
 `src/main/java/module-info.java`, has the same name and exports only packages with public API, never an `internal`
-package.
+package. A module that builds on a library without a Java module of its own, such as `kostgres-migration` on Flyway,
+has no descriptor and ships the same name as the `Automatic-Module-Name` of its jar, since a named module cannot read
+the class path.
 
 Validation, violations, builders, outcomes and the `Davils*` annotations come from Kore (`com.davils.kore.core`),
 secrets and TLS from krypt, resilience from kontinuity, addresses and ports from Konnect, meters, spans and health

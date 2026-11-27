@@ -91,3 +91,4 @@ rootProject.name = "kostgres"
 include(":kostgres-core")
 include(":kostgres-fixture")
 include(":kostgres-testing")
+include(":kostgres-migration")

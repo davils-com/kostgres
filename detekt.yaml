@@ -145,6 +145,10 @@ style:
       - '**/telemetry/DatabaseEvent.kt'
       - '**/transaction/Commit.kt'
       - '**/pki/ServerMaterial.kt'
+      - '**/migration/Drift.kt'
+      - '**/migration/Migrated.kt'
+      - '**/migration/MigrationFailure.kt'
+      - '**/migration/Step.kt'
   # The compiler rejects an explicit Unit return type as redundant under warnings as errors.
   OptionalUnit:
     active: false
