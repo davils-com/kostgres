@@ -63,7 +63,7 @@ public class TestPki private constructor(private val authority: CertificateAutho
     private suspend fun serverMaterial(): ServerMaterial {
         val pair = crypto.keys.generate(KeyType.P256)
         val names = listOf(GeneralName.Dns(HOST))
-        val certificate = certificateOf(pair.publicKey, CertificateProfile.TlsServer, SERVER, names)
+        val certificate = certificateOf(pair.publicKey, CertificateProfile.TlsServer, HOST, names)
         val certificates = Certificates(crypto)
         return ServerMaterial(
             chain = certificates.encodePem(certificate),
@@ -98,7 +98,6 @@ public class TestPki private constructor(private val authority: CertificateAutho
 
     public companion object {
         public const val HOST: String = "localhost"
-        private const val SERVER: String = "kostgres-test-server"
         private const val ROOT: String = "kostgres-test-root"
         private const val DAYS: Int = 30
 

@@ -19,7 +19,7 @@ package com.davils.kostgres.fixture.server
 public object Roles {
     public const val APPLICATION: String = "kostgres_app"
     public const val PASSWORD: String = "kostgres-app-secret"
-    public const val CERTIFIED: String = "kostgres_cert"
+    public const val CERTIFIED: String = "kostgrescert"
     public const val PRIVILEGED: String = "kostgres_bypass"
     public const val OWNER: String = "kostgres_owner"
 
