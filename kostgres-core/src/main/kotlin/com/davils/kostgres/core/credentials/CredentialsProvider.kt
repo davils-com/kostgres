@@ -60,6 +60,9 @@ public fun interface CredentialsProvider {
          * @throws IllegalArgumentException if [user] is not a valid role.
          * @since 1.0.0
          */
-        public fun of(user: String, password: SecretText?): CredentialsProvider = of(Credentials(user, password))
+        public fun of(user: String, password: SecretText?): CredentialsProvider {
+            val credentials = password?.let { secret -> Credentials.Password(user, secret) }
+            return of(credentials ?: Credentials.Certificate(user))
+        }
     }
 }

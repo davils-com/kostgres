@@ -23,6 +23,7 @@ import com.davils.kostgres.core.internal.driver.DriverAddress
 import com.davils.kostgres.core.internal.driver.DriverProperties
 import com.davils.kostgres.core.internal.driver.HandshakeRefusal
 import com.davils.kostgres.core.internal.tls.SealedSocketFactory
+import com.davils.krypt.core.SecretText
 import com.davils.krypt.tls.TlsContext
 import org.postgresql.jdbc.PgConnection
 import org.postgresql.util.HostSpec
@@ -40,10 +41,7 @@ internal class JdbcConnector(
 ) : ConnectorApi {
     @Suppress("MissingUseCall")
     override fun connect(credentials: Credentials, overrides: Map<String, String>): Connection {
-        val password = credentials.password
-        if (password == null && !hasClientIdentity) throw HandshakeRefusal(UnsupportedReason.NoClientCertificate)
-        val revealed = password?.reveal { characters -> String(characters) }
-        val login = DriverProperties.authenticated(user = credentials.user, password = revealed)
+        val login = loginOf(credentials)
         val failures = mutableListOf<SQLException>()
         val hosts = status.ordered(address.hosts)
         val connection = hosts.firstNotNullOfOrNull { host ->
@@ -51,6 +49,31 @@ internal class JdbcConnector(
             opened(host = host, sealed = sealed, failures = failures)
         }
         return connection ?: throw decisive(failures)
+    }
+
+    fun loginOf(credentials: Credentials): Map<String, String> = when (credentials) {
+        is Credentials.Password -> login(credentials, credentials.password, DriverProperties.SCRAM)
+        is Credentials.Token -> tokenLogin(credentials)
+        is Credentials.Certificate -> certificateLogin(credentials)
+    }
+
+    private fun tokenLogin(credentials: Credentials.Token): Map<String, String> {
+        if (tls == null) throw HandshakeRefusal(UnsupportedReason.TokenWithoutTls)
+        return login(credentials, credentials.token, DriverProperties.CLEARTEXT)
+    }
+
+    private fun certificateLogin(credentials: Credentials.Certificate): Map<String, String> {
+        if (!hasClientIdentity) throw HandshakeRefusal(UnsupportedReason.NoClientCertificate)
+        return DriverProperties.authenticated(
+            user = credentials.user,
+            password = "",
+            requirement = DriverProperties.NO_AUTHENTICATION,
+        )
+    }
+
+    private fun login(credentials: Credentials, secret: SecretText, requirement: String): Map<String, String> {
+        val revealed = secret.reveal { characters -> String(characters) }
+        return DriverProperties.authenticated(user = credentials.user, password = revealed, requirement = requirement)
     }
 
     fun sealedOf(host: HostSpec, login: Map<String, String>, overrides: Map<String, String>): Properties {

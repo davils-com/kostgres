@@ -37,6 +37,7 @@ internal object DriverProperties {
     const val MINIMUM_SERVER_VERSION: String = "18"
     const val SCRAM: String = "scram-sha-256"
     const val NO_AUTHENTICATION: String = "none"
+    const val CLEARTEXT: String = "password"
     const val VERIFY_FULL: String = "verify-full"
     const val REQUIRE: String = "require"
     const val DISABLED: String = "disable"
@@ -72,16 +73,11 @@ internal object DriverProperties {
             schema.orEmpty()
     }
 
-    fun authenticated(user: String, password: String?): Map<String, String> = mapOf(
+    fun authenticated(user: String, password: String, requirement: String): Map<String, String> = mapOf(
         USER to user,
-        PASSWORD to password.orEmpty(),
-        REQUIRE_AUTHENTICATION to authenticationOf(password),
+        PASSWORD to password,
+        REQUIRE_AUTHENTICATION to requirement,
     )
-
-    private fun authenticationOf(password: String?): String {
-        if (password == null) return NO_AUTHENTICATION
-        return SCRAM
-    }
 
     private fun hardened(configuration: DatabaseConfiguration): Map<String, String> = mapOf(
         APPLICATION_NAME to configuration.applicationName,

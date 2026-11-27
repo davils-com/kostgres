@@ -42,7 +42,7 @@ internal class SealedDataSource(
     @Suppress("MissingUseCall")
     override fun getConnection(): Connection {
         try {
-            val current = credentials.latest ?: throw SQLException(NO_CREDENTIALS, UNABLE_TO_CONNECT)
+            val current = credentials.usable ?: throw SQLException(NO_CREDENTIALS, UNABLE_TO_CONNECT)
             return connector.connect(current, overrides)
         } catch (failed: SQLException) {
             reported.update { last -> ConnectFailure(sequence = last.sequence + 1, cause = failed) }
@@ -74,7 +74,7 @@ internal class SealedDataSource(
     override fun isWrapperFor(type: Class<*>): Boolean = type.isInstance(this)
 
     private companion object {
-        private const val NO_CREDENTIALS: String = "The database has no credentials yet"
+        private const val NO_CREDENTIALS: String = "The database has no credentials that are still valid"
         private const val UNABLE_TO_CONNECT: String = "08001"
         private const val NO_LOGGER: String = "Kostgres never logs"
         private const val NOT_A_WRAPPER: String = "The data source of Kostgres wraps nothing"

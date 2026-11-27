@@ -26,7 +26,6 @@ import io.kotest.matchers.maps.shouldNotContainKey
 import io.kotest.matchers.shouldBe
 
 private const val OFF: String = "false"
-private const val REQUIRE_AUTH: String = "requireAuth"
 private const val SSL_MODE: String = "sslmode"
 private const val SSL_FACTORY: String = "sslfactory"
 
@@ -89,17 +88,6 @@ class DriverPropertiesTest : FunSpec({
 
             properties[SSL_MODE] shouldBe "disable"
             properties shouldNotContainKey SSL_FACTORY
-        }
-    }
-
-    context("the authentication") {
-        test("requires SCRAM for a password and nothing else for a client certificate") {
-            DriverProperties.authenticated(user = "app", password = "secret")[REQUIRE_AUTH] shouldBe "scram-sha-256"
-            DriverProperties.authenticated(user = "app", password = null)[REQUIRE_AUTH] shouldBe "none"
-        }
-
-        test("always sends a password, so the driver never looks one up") {
-            DriverProperties.authenticated(user = "app", password = null)["password"] shouldBe ""
         }
     }
 

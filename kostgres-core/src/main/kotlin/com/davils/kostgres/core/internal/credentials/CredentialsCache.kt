@@ -14,18 +14,22 @@
  * limitations under the License.
  */
 
-@file:OptIn(DavilsExperimental::class, ExperimentalAtomicApi::class)
+@file:OptIn(DavilsExperimental::class)
 
 package com.davils.kostgres.core.internal.credentials
 
 import com.davils.kore.core.annotation.DavilsExperimental
 import com.davils.kore.core.concurrency.SingleFlight
+import com.davils.kore.core.failure.attempted
 import com.davils.kostgres.core.credentials.Credentials
 import com.davils.kostgres.core.credentials.CredentialsProvider
-import kotlin.concurrent.atomics.AtomicReference
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 internal class CredentialsCache(
     private val provider: CredentialsProvider,
@@ -33,26 +37,60 @@ internal class CredentialsCache(
     private val clock: Clock,
     private val onRotated: (isRefused: Boolean) -> Unit,
 ) {
-    private val current = AtomicReference<Credentials?>(null)
+    private val current = MutableStateFlow<Credentials?>(null)
     private val flight = SingleFlight<Boolean, Credentials>()
 
-    val latest: Credentials? get() = current.load()
+    val usable: Credentials? get() = current.value?.takeUnless(::isExpired)
 
     suspend fun current(): Credentials {
-        val known = current.load()
+        val known = current.value
         if (known != null && !isDue(known)) return known
         return refresh(isRefused = false)
     }
 
     suspend fun refresh(isRefused: Boolean): Credentials = flight.run(isRefused) {
         val fresh = provider.credentials()
-        val previous = current.exchange(fresh)
+        val previous = current.value
+        current.value = fresh
         if (previous != null && previous != fresh) onRotated(isRefused)
         fresh
+    }
+
+    suspend fun renewing() {
+        while (true) {
+            val known = current.filterNotNull().first()
+            awaitDue(known)
+            renewed(known)
+        }
+    }
+
+    private suspend fun awaitDue(known: Credentials) {
+        val expiry = known.expiresAt
+        if (expiry == null) {
+            current.first { credentials -> credentials !== known }
+            return
+        }
+        delay(expiry - refreshAhead - clock.now())
+    }
+
+    private suspend fun renewed(known: Credentials) {
+        if (current.value !== known) return
+        val renewed = attempted { refresh(isRefused = false) }
+        val fresh = renewed.getOrNull()
+        if (fresh == null || isDue(fresh)) delay(RETRY)
     }
 
     private fun isDue(credentials: Credentials): Boolean {
         val expiry = credentials.expiresAt ?: return false
         return clock.now() >= expiry - refreshAhead
+    }
+
+    private fun isExpired(credentials: Credentials): Boolean {
+        val expiry = credentials.expiresAt ?: return false
+        return clock.now() >= expiry
+    }
+
+    private companion object {
+        private val RETRY: Duration = 1.seconds
     }
 }

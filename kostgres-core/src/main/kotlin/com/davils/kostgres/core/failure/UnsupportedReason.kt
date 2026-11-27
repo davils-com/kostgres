@@ -76,6 +76,14 @@ public enum class UnsupportedReason {
     NoClientCertificate,
 
     /**
+     * Token credentials were handed to a database without TLS. A token travels as a password in clear text, so
+     * Kostgres sends it only over TLS.
+     *
+     * @since 1.0.0
+     */
+    TokenWithoutTls,
+
+    /**
      * A query returned more rows than the most collected rows of `Limits`; such a result is read with a cursor.
      *
      * @since 1.0.0

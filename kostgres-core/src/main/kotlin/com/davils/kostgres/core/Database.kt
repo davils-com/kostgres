@@ -155,6 +155,7 @@ public class Database internal constructor(
     public val state: StateFlow<DatabaseState> = mutableState.asStateFlow()
 
     init {
+        scope.launch { credentials.renewing() }
         telemetry.pools { (listOf(primary) + replicas).associate { node -> node.name to node.pool.gauges() } }
         telemetry.lags { replicas.associate { node -> node.name to node.status.value.lag } }
         if (replicas.isNotEmpty()) {
