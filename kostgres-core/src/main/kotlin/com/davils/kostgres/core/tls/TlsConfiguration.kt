@@ -76,13 +76,12 @@ public class TlsConfiguration internal constructor(builder: TlsBuilder) : Valida
         get() = context?.run { APPLICATION_PROTOCOL in configuration.applicationProtocols } == true
 
     override fun ValidationScope.validate() {
-        if (isDisabled) {
-            warn(::isDisabled, "sends every connection in plain text", ViolationCodes.TLS_DISABLED)
-            if (channelBinding != ChannelBinding.Require) return
+        if (!isDisabled) return secured(context)
+        warn(::isDisabled, "sends every connection in plain text", ViolationCodes.TLS_DISABLED)
+        if (context != null) fail(::context, "is set, but TLS is switched off", ViolationCodes.TLS_MISMATCH)
+        if (channelBinding == ChannelBinding.Require) {
             fail(::channelBinding, "needs TLS to bind the login to", ViolationCodes.TLS_MISMATCH)
-            return
         }
-        secured(context)
     }
 
     private fun ValidationScope.secured(client: TlsContext?) {

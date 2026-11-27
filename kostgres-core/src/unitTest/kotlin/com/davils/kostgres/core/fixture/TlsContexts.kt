@@ -22,5 +22,7 @@ import com.davils.krypt.tls.TlsContext
 internal object TlsContexts {
     val client: TlsContext by lazy { TestPki.shared.context() }
 
+    val direct: TlsContext by lazy { TestPki.shared.context { applicationProtocols = listOf("postgresql") } }
+
     val mutual: TlsContext by lazy { TestPki.shared.context(TestPki.shared.client(USER)) }
 }
