@@ -47,6 +47,7 @@ krypt-primitive = { module = "com.davils:krypt-primitive", version.ref = "krypt"
 krypt-tls = { module = "com.davils:krypt-tls", version.ref = "krypt" }
 krypt-x509 = { module = "com.davils:krypt-x509", version.ref = "krypt" }
 krypt-authority = { module = "com.davils:krypt-authority", version.ref = "krypt" }
+krypt-keystore = { module = "com.davils:krypt-keystore", version.ref = "krypt" }
 krypt-testing = { module = "com.davils:krypt-testing", version.ref = "krypt" }
 kheck-api = { module = "com.davils:kheck-api", version.ref = "kheck" }
 kheck-testing = { module = "com.davils:kheck-testing", version.ref = "kheck" }

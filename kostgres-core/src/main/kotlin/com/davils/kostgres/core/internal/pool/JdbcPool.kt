@@ -1,0 +1,51 @@
+/*
+ * Copyright 2026 Davils
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.davils.kostgres.core.internal.pool
+
+import com.davils.kostgres.core.internal.driver.DriverOutcome
+import com.davils.kostgres.core.internal.driver.JdbcFailures
+import com.davils.kostgres.core.internal.session.JdbcSession
+import com.davils.kostgres.core.internal.session.SessionApi
+import com.zaxxer.hikari.HikariConfig
+import com.zaxxer.hikari.HikariDataSource
+import java.sql.SQLException
+
+internal class JdbcPool(private val settings: HikariConfig) : PoolApi {
+    private val pool = lazy { HikariDataSource(settings) }
+
+    override fun borrow(): DriverOutcome<SessionApi> = try {
+        val source = pool.value
+        DriverOutcome.Done(JdbcSession(connection = source.connection, evict = source::evictConnection))
+    } catch (refused: SQLException) {
+        DriverOutcome.Failed(JdbcFailures.ofBorrow(refused))
+    }
+
+    override fun retire() {
+        if (!pool.isInitialized()) return
+        pool.value.hikariPoolMXBean?.softEvictConnections()
+    }
+
+    override fun sizes(): PoolSizes {
+        if (!pool.isInitialized()) return PoolSizes(open = 0, idle = 0)
+        val state = pool.value.hikariPoolMXBean
+        return PoolSizes(open = state?.totalConnections ?: 0, idle = state?.idleConnections ?: 0)
+    }
+
+    override fun close() {
+        if (pool.isInitialized()) pool.value.close()
+    }
+}

@@ -1,0 +1,41 @@
+/*
+ * Copyright 2026 Davils
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.davils.kostgres.core.internal.statement
+
+internal object Bindings {
+    fun ordered(parsed: NamedSql, values: Map<String, Bound<*>>): List<Bound<*>> {
+        val missing = parsed.names.firstOrNull { name -> name !in values }
+        require(missing == null) { "The parameter :$missing of a statement has no value" }
+        val unused = values.keys.firstOrNull { name -> name !in parsed.names }
+        require(unused == null) { "The value :$unused is not a parameter of its statement" }
+        return parsed.names.map { name -> values.getValue(name) }
+    }
+
+    fun kindOf(sql: String): String {
+        val word = sql.trimStart()
+            .takeWhile { character -> character.isLetter() }
+        val kind = word.lowercase()
+        return kind.takeIf { found -> found in KINDS } ?: OTHER
+    }
+
+    private const val OTHER: String = "other"
+
+    private val KINDS: Set<String> = setOf(
+        "select", "insert", "update", "delete", "merge", "with", "values", "call", "do",
+        "create", "alter", "drop", "truncate", "grant", "revoke", "lock", "copy", "refresh", "vacuum", "analyze",
+    )
+}

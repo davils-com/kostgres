@@ -88,3 +88,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "kostgres"
+include(":kostgres-core")

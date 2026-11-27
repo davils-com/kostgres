@@ -1,0 +1,350 @@
+/*
+ * Copyright 2026 Davils
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.davils.kostgres.core
+
+import com.davils.kollect.core.health.Health
+import com.davils.kollect.core.health.HealthIndicator
+import com.davils.kollect.core.health.ReasonCode
+import com.davils.kontinuity.core.Environment
+import com.davils.kontinuity.core.environment
+import com.davils.kore.core.outcome.Outcome
+import com.davils.kore.core.outcome.map
+import com.davils.kostgres.core.failure.DatabaseFailure
+import com.davils.kostgres.core.failure.UnsupportedReason
+import com.davils.kostgres.core.internal.credentials.CredentialsCache
+import com.davils.kostgres.core.internal.driver.FailureClassifier
+import com.davils.kostgres.core.internal.lock.Election
+import com.davils.kostgres.core.internal.lock.SessionLocks
+import com.davils.kostgres.core.internal.node.Node
+import com.davils.kostgres.core.internal.node.NodeQueries
+import com.davils.kostgres.core.internal.node.NodeStatus
+import com.davils.kostgres.core.internal.node.ReplicaMonitor
+import com.davils.kostgres.core.internal.node.Router
+import com.davils.kostgres.core.internal.pool.ConnectionPool
+import com.davils.kostgres.core.internal.pool.PoolApi
+import com.davils.kostgres.core.internal.resilience.Guard
+import com.davils.kostgres.core.internal.telemetry.Telemetry
+import com.davils.kostgres.core.internal.tenancy.Tenancy
+import com.davils.kostgres.core.internal.transaction.CancelEscalation
+import com.davils.kostgres.core.internal.transaction.TransactionRunner
+import com.davils.kostgres.core.internal.wiring.DatabaseSeams
+import com.davils.kostgres.core.lock.Leadership
+import com.davils.kostgres.core.lock.LockKey
+import com.davils.kostgres.core.lock.LockMode
+import com.davils.kostgres.core.transaction.Commit
+import com.davils.kostgres.core.transaction.Transaction
+import com.davils.kostgres.core.transaction.TransactionOptions
+import com.davils.kostgres.core.transaction.TransactionOptionsBuilder
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * A PostgreSQL database: a primary, its replicas and their pools, built by [postgres].
+ *
+ * A database is safe for concurrent use and lives as long as the application; it is closed once, at shutdown. Every
+ * call that reaches the server returns an `Outcome` with a [DatabaseFailure]; exceptions are left to programming
+ * errors and to the code a caller hands in. A database is also a health indicator of kollect: it is down while
+ * closed or while its primary cannot be reached, degraded while its circuit breaker is open or a replica serves no
+ * reads, and never degrades while it is idle.
+ *
+ * @property configuration the description the database was built from.
+ * @since 1.0.0
+ */
+public class Database internal constructor(
+    public val configuration: DatabaseConfiguration,
+    parent: CoroutineScope,
+    private val dispatcher: CoroutineDispatcher,
+    seamsOf: (CredentialsCache) -> DatabaseSeams,
+) : Transactions,
+    HealthIndicator,
+    AutoCloseable {
+    private val mutableState = MutableStateFlow(DatabaseState.Created)
+    private val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
+    private val telemetry = Telemetry(
+        database = configuration.name,
+        configuration = configuration.telemetry,
+        server = configuration.endpoint.addresses.first().toString(),
+    )
+    private val classifier = FailureClassifier(
+        isDiagnosticsEnabled = configuration.telemetry.isDiagnosticsEnabled,
+        socketTimeout = configuration.connection.socketTimeout,
+    )
+    private val credentials = CredentialsCache(
+        provider = configuration.credentials,
+        refreshAhead = configuration.credentialsRefresh,
+        clock = configuration.telemetry.clock,
+        onRotated = ::rotated,
+    )
+    private val seams: DatabaseSeams = seamsOf(credentials)
+    private val primary = Node(PRIMARY, poolOf(seams.primary), isPrimary = true, initial = NodeStatus())
+    private val replicas: List<Node> = seams.replicas.mapIndexed { index, api ->
+        Node("$REPLICA${index + 1}", poolOf(api), isPrimary = false, initial = NodeStatus(isReachable = false))
+    }
+    private val router = Router(primary, replicas, configuration.replicas, telemetry)
+    private val guard = Guard(configuration.resilience, configuration.name, resilienceEnvironment())
+    private val queries = NodeQueries(dispatcher, classifier)
+    private val locks = SessionLocks(primary, dispatcher, classifier, configuration.telemetry.timeSource)
+    private val runner = TransactionRunner(
+        router = router,
+        tenancy = Tenancy(configuration.tenancy),
+        dispatcher = dispatcher,
+        escalation = CancelEscalation(scope, dispatcher, configuration.connection.cancelTimeout),
+        classifier = classifier,
+        guard = guard,
+        telemetry = telemetry,
+        applicationName = configuration.applicationName,
+        fetchSize = configuration.connection.fetchSize,
+        timeSource = configuration.telemetry.timeSource,
+    )
+
+    /**
+     * Where the database is in its life.
+     *
+     * @since 1.0.0
+     */
+    public val state: StateFlow<DatabaseState> = mutableState.asStateFlow()
+
+    init {
+        telemetry.pools { (listOf(primary) + replicas).associate { node -> node.name to node.pool.gauges() } }
+        telemetry.lags { replicas.associate { node -> node.name to node.status.value.lag } }
+        if (replicas.isNotEmpty()) {
+            val monitor = ReplicaMonitor(router, queries, telemetry, configuration.replicas.checkInterval)
+            scope.launch { monitor.run() }
+        }
+    }
+
+    /**
+     * Reaches the primary and checks it: its version, its encoding and, with tenancy by rows, the rights of the
+     * role. Call it once at startup to fail fast; every new connection is checked the same way regardless.
+     *
+     * @return what the database learned about the primary, or why it cannot use it.
+     * @since 1.0.0
+     */
+    public suspend fun connect(): Outcome<ServerInfo, DatabaseFailure> {
+        if (mutableState.value == DatabaseState.Closed) return Outcome.Failure(DatabaseFailure.Closed)
+        val reached = queries.ask(primary) { connection -> connection.isValid(VALIDATION_SECONDS) }
+        val facts = seams.handshake.facts
+        if (reached is Outcome.Failure) {
+            telemetry.unreachable(reached.failure)
+            return reached
+        }
+        val version = facts?.version ?: UNKNOWN_VERSION
+        mutableState.compareAndSet(DatabaseState.Created, DatabaseState.Ready)
+        telemetry.connected(version)
+        return Outcome.Success(ServerInfo(version))
+    }
+
+    override suspend fun <T> transaction(
+        options: TransactionOptionsBuilder.() -> Unit,
+        block: suspend Transaction.() -> T,
+    ): Outcome<T, DatabaseFailure> = committed(isReadOnly = false, options = options, block = block).map { it.value }
+
+    override suspend fun <T> read(
+        options: TransactionOptionsBuilder.() -> Unit,
+        block: suspend Transaction.() -> T,
+    ): Outcome<T, DatabaseFailure> = committed(isReadOnly = true, options = options, block = block).map { it.value }
+
+    /**
+     * Runs [block] in a transaction that may write, as [transaction] does, and returns where the primary stood after
+     * the commit when the options track the position, so a later read can wait for it on a replica.
+     *
+     * @param options tunes the transaction.
+     * @param block the work.
+     * @return the value of [block] with the position, or why the transaction failed.
+     * @throws Throwable whatever [block] throws other than a failure of the database, after the rollback.
+     * @since 1.0.0
+     */
+    public suspend fun <T> committed(
+        options: TransactionOptionsBuilder.() -> Unit = {},
+        block: suspend Transaction.() -> T,
+    ): Outcome<Commit<T>, DatabaseFailure> = committed(isReadOnly = false, options = options, block = block)
+
+    /**
+     * Holds the session lock of [key] while [block] runs, on a connection of the primary that is kept for it. Unlike
+     * a lock of a transaction, it spans as many transactions as [block] runs, such as the batches of a long job.
+     *
+     * @param key the key.
+     * @param mode whether the lock is exclusive or shared.
+     * @param wait how long to wait for the lock; zero by default, so a held lock fails at once.
+     * @param block the work under the lock.
+     * @return the value of [block]; a timeout of the kind `Lock` when another session held the lock longer than
+     *   [wait]; `Unsupported` behind a pooler in transaction mode.
+     * @throws Throwable whatever [block] throws, after the lock was released.
+     * @since 1.0.0
+     */
+    public suspend fun <T> sessionLock(
+        key: LockKey,
+        mode: LockMode = LockMode.Exclusive,
+        wait: Duration = Duration.ZERO,
+        block: suspend () -> T,
+    ): Outcome<T, DatabaseFailure> {
+        val refusal = sessionRefusal()
+        if (refusal != null) return Outcome.Failure(refusal)
+        return locks.locked(key, mode, wait, block)
+    }
+
+    /**
+     * Enters the election [election] and competes for its leadership until the returned leadership is closed or the
+     * database is closed. The leadership is held as a session lock on a connection of the primary that is checked
+     * every [heartbeat]; a process that did not win tries again every [retry].
+     *
+     * @param election the name of the election, the same in every process that competes.
+     * @param heartbeat how often the leader checks its connection; five seconds by default.
+     * @param retry how long a process that does not lead waits before it tries again; five seconds by default.
+     * @return the leadership.
+     * @throws IllegalArgumentException if [election] is blank, or a duration is not positive.
+     * @throws IllegalStateException if the database is closed or sits behind a pooler in transaction mode.
+     * @since 1.0.0
+     */
+    public fun leader(
+        election: String,
+        heartbeat: Duration = DEFAULT_HEARTBEAT,
+        retry: Duration = DEFAULT_HEARTBEAT,
+    ): Leadership {
+        require(election.isNotBlank()) { "An election has a name" }
+        require(heartbeat.isPositive() && retry.isPositive()) { "The heartbeat and the retry of an election are positive" }
+        check(sessionRefusal() == null) { "A closed database or a database behind a pooler in transaction mode leads no election" }
+        val isLeading = MutableStateFlow(false)
+        val contest = Election(election, locks, telemetry, heartbeat, retry, isLeading)
+        val job = scope.launch { contest.run() }
+        return Leadership(election, isLeading.asStateFlow(), job)
+    }
+
+    /**
+     * Waits until every connection of every pool was returned, such as during a graceful shutdown after the work
+     * that uses the database was stopped.
+     *
+     * @param timeout how long to wait.
+     * @return whether every connection was returned in time.
+     * @since 1.0.0
+     */
+    public suspend fun drain(timeout: Duration): Boolean {
+        val pools = (listOf(primary) + replicas).map { node -> node.pool.inUse }
+        val idle = withTimeoutOrNull(timeout) {
+            combine(pools) { counts -> counts.all { count -> count == 0 } }.first { isIdle -> isIdle }
+        }
+        return idle != null
+    }
+
+    /**
+     * Closes the database: every call after it fails with `Closed`, its coroutines end and its pools close their
+     * connections. Closing it again does nothing.
+     *
+     * @since 1.0.0
+     */
+    override fun close() {
+        val previous = mutableState.getAndUpdate { DatabaseState.Closed }
+        if (previous == DatabaseState.Closed) return
+        scope.cancel()
+        primary.pool.close()
+        replicas.forEach { replica -> replica.pool.close() }
+        seams.release()
+        telemetry.closed()
+    }
+
+    override suspend fun check(): Health {
+        if (mutableState.value == DatabaseState.Closed) return Health.down(ReasonCode.Reported)
+        if (!primary.isReachable) return Health.down(ReasonCode.CheckFailed)
+        val isBreakerOpen = guard.breaker?.state?.isPermitting == false
+        val isReplicaShort = replicas.any { replica -> !router.isServing(replica.status.value) }
+        if (isBreakerOpen || isReplicaShort) return Health.degraded(ReasonCode.StateMatched)
+        return Health.Up
+    }
+
+    override fun toString(): String = "Database(${configuration.name}, ${mutableState.value})"
+
+    private suspend fun <T> committed(
+        isReadOnly: Boolean,
+        options: TransactionOptionsBuilder.() -> Unit,
+        block: suspend Transaction.() -> T,
+    ): Outcome<Commit<T>, DatabaseFailure> {
+        if (mutableState.value == DatabaseState.Closed) return Outcome.Failure(DatabaseFailure.Closed)
+        return when (val built = optionsOf(isReadOnly, options)) {
+            is Outcome.Success -> runner.run(built.value, block)
+            is Outcome.Failure -> built
+        }
+    }
+
+    private fun optionsOf(
+        isReadOnly: Boolean,
+        configure: TransactionOptionsBuilder.() -> Unit,
+    ): Outcome<TransactionOptions, DatabaseFailure> {
+        val builder = TransactionOptionsBuilder(
+            defaults = configuration.transactions,
+            replicas = configuration.replicas,
+            socketTimeout = configuration.connection.socketTimeout,
+            isReadOnly = isReadOnly,
+        )
+        builder.configure()
+        val report = builder.validate()
+        if (!report.isValid) return Outcome.Failure(DatabaseFailure.Invalid(report))
+        return Outcome.Success(builder.build())
+    }
+
+    private fun sessionRefusal(): DatabaseFailure? {
+        if (mutableState.value == DatabaseState.Closed) return DatabaseFailure.Closed
+        if (configuration.profile == Profile.Direct) return null
+        return DatabaseFailure.Unsupported(UnsupportedReason.TransactionPooler)
+    }
+
+    private fun poolOf(api: PoolApi): ConnectionPool = ConnectionPool(
+        configuration = configuration.pool,
+        api = api,
+        credentials = credentials,
+        dispatcher = dispatcher,
+        scope = scope,
+        timeSource = configuration.telemetry.timeSource,
+        classifier = classifier,
+    )
+
+    private fun rotated(isRefused: Boolean) {
+        telemetry.rotated(isRefused)
+        scope.launch {
+            primary.pool.retire()
+            replicas.forEach { replica -> replica.pool.retire() }
+        }
+    }
+
+    private fun resilienceEnvironment(): Environment = environment {
+        timeSource = configuration.telemetry.timeSource
+        tracer = configuration.telemetry.tracer
+        configuration.telemetry.meters?.let { registry -> meters(registry) }
+        configuration.telemetry.events?.let { bus -> events(bus) }
+        scope(scope)
+    }
+
+    private companion object {
+        private const val PRIMARY: String = "primary"
+        private const val REPLICA: String = "replica-"
+        private const val UNKNOWN_VERSION: String = "unknown"
+        private const val VALIDATION_SECONDS: Int = 5
+        private val DEFAULT_HEARTBEAT: Duration = 5.seconds
+    }
+}
