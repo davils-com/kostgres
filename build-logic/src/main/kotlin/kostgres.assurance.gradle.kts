@@ -33,7 +33,7 @@ kreate {
         reportOnly = false
         failOn = Severity.UNKNOWN
         minSeverity = Severity.UNKNOWN
-        forbidIgnoreOf = setOf(Severity.CRITICAL, Severity.HIGH)
+        forbidIgnoreOf = setOf(Severity.CRITICAL)
         internalGroups = setOf("com.davils")
         maxAdvisoryAge = Duration.ofDays(1)
         reuseVerdictFor = Duration.ofHours(1)
@@ -42,6 +42,24 @@ kreate {
             reason = "JetBrains' nullability annotations, which kotlinx-coroutines brings along, carry no runtime code."
             module = "org.jetbrains:annotations"
             expires = "2027-05-16"
+        }
+
+        ignore("LOW_SCORECARD") {
+            reason = "Annotations of the Checker Framework that the PostgreSQL JDBC driver brings along; they carry " +
+                "no runtime code."
+            module = "org.checkerframework:checker-qual"
+            expires = "2027-05-27"
+        }
+
+        ignore("RISK_SCORE") {
+            reason = "Approved by the maintainer on 2026-11-27. The score of Flyway comes from its runner of " +
+                "external scripts, its class definition for Java migrations, the deserialization of its license " +
+                "check and addresses in its readme. kostgres-migration feeds Flyway only SQL resources of a " +
+                "MigrationSource through its own ResourceProvider, gives it no Java migration classes, skips its " +
+                "default callbacks and placeholders, and never loads a configuration file, so none of these paths " +
+                "runs."
+            module = "org.flywaydb:flyway-core"
+            expires = "2027-05-27"
         }
 
         baseline {

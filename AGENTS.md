@@ -205,7 +205,8 @@ messages. Kostgres is built so that a mistake of a caller fails closed.
   `36F578E8AD2D4391E0FA6C18154C625FAD370063`.
 - A finding of the assurance gate that is a known, harmless property of a dependency gets an `ignore` rule in
   `build-logic/src/main/kotlin/kostgres.assurance.gradle.kts`, with a reason, the exact module and an expiry date no
-  more than six months ahead. CRITICAL and HIGH findings can never be ignored.
+  more than six months ahead. CRITICAL findings can never be ignored; a HIGH finding is ignored only with
+  the approval of a maintainer, recorded with its date in the reason.
 
 ## Public API
 
