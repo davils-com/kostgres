@@ -27,11 +27,7 @@ kreate {
 
 dependencies {
     api(project(":kostgres-core"))
-    api(libs.krypt.tls)
-    api(libs.krypt.authority)
-    api(libs.krypt.x509)
-    api(libs.krypt.primitive)
-    api(libs.krypt.keystore)
+    api(project(":kostgres-testing"))
     api(libs.testcontainers)
     api(libs.kotlinx.coroutines.core)
 }

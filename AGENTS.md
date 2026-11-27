@@ -21,7 +21,7 @@ infrastructure, with security and correctness first.
 | `kostgres-shutdown` | `com.davils:kostgres-shutdown` | Optional binding of the database, the notifier and the relay to the coordinated shutdown of Knot |
 | `kostgres-kheck` | `com.davils:kostgres-kheck` | Optional logging of the events of Kostgres through kheck |
 | `kostgres-environment` | `com.davils:kostgres-environment` | Optional configuration of a database from the `PG*` variables through the environment of Knot |
-| `kostgres-testing` | `com.davils:kostgres-testing` | Test support for code built on Kostgres: transactions without a server, scripted failures and recorded statements; never on a production class path |
+| `kostgres-testing` | `com.davils:kostgres-testing` | Test support for code built on Kostgres: an in-memory certificate authority for TLS and mTLS, transactions without a server, scripted failures and recorded statements; never on a production class path |
 | `kostgres-fixture` | - | The one integration harness of this repository: PostgreSQL, TLS, replication and PgBouncer through Testcontainers, with certificates issued in memory; never published |
 | `kostgres-bom` | `com.davils:kostgres-bom` | The bill of materials: one version for every published Kostgres module |
 | `build-logic` | - | One convention plugin per Kreate concern, composed by `kostgres.jvm-library` for a library module, `kostgres.fixture` for the harness, `kostgres.bom` for the BOM and `kostgres.root` for the root project; they hold nothing but `plugins { }` and `kreate { }` |

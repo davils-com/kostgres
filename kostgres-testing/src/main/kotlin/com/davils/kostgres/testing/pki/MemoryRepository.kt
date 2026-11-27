@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.davils.kostgres.fixture.pki
+package com.davils.kostgres.testing.pki
 
 import com.davils.krypt.asn1.DerInteger
 import com.davils.krypt.authority.store.AuthorityRepository

@@ -14,6 +14,25 @@
  * limitations under the License.
  */
 
-package com.davils.kostgres.fixture.pki
 
-public class ServerMaterial(public val chain: String, public val key: String, public val authority: String)
+plugins {
+    id("kostgres.jvm-library")
+}
+
+kreate {
+    project {
+        description = "Test support for code built on Kostgres: an in-memory certificate authority for TLS and mTLS, " +
+            "transactions without a server, scripted failures and recorded statements. Never on a production class " +
+            "path."
+    }
+}
+
+dependencies {
+    api(project(":kostgres-core"))
+    api(libs.krypt.tls)
+    api(libs.krypt.authority)
+    api(libs.krypt.x509)
+    api(libs.krypt.primitive)
+    api(libs.krypt.keystore)
+    api(libs.kotlinx.coroutines.core)
+}

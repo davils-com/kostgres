@@ -19,7 +19,7 @@ package com.davils.kostgres.fixture.database
 import com.davils.kostgres.core.Database
 import com.davils.kostgres.core.DatabaseBuilder
 import com.davils.kostgres.core.postgres
-import com.davils.kostgres.fixture.pki.TestPki
+import com.davils.kostgres.testing.pki.TestPki
 import com.davils.kostgres.fixture.server.PostgresServer
 import com.davils.kostgres.fixture.server.Roles
 import com.davils.konnect.core.port.Port

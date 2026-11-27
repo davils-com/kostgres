@@ -16,7 +16,7 @@
 
 package com.davils.kostgres.fixture.server
 
-import com.davils.kostgres.fixture.pki.TestPki
+import com.davils.kostgres.testing.pki.TestPki
 
 public object Servers {
     private const val SCRIPTS: String = "/docker-entrypoint-initdb.d"

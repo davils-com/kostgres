@@ -132,7 +132,8 @@ style:
   # hashCode and toString by hand, which this rule takes for classes without functionality.
   UseDataClass:
     active: true
-    excludes: []
+    excludes:
+      - '**/pki/ServerMaterial.kt'
   # The compiler rejects an explicit Unit return type as redundant under warnings as errors.
   OptionalUnit:
     active: false

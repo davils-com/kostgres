@@ -90,3 +90,4 @@ dependencyResolutionManagement {
 rootProject.name = "kostgres"
 include(":kostgres-core")
 include(":kostgres-fixture")
+include(":kostgres-testing")
