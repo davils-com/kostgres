@@ -84,7 +84,12 @@ internal class TransactionRunner(
             attempted(plan, block)
         }
         val failure = outcome.failureOrNull()
-        telemetry.finished(options.operation, options.isReadOnly, failure, mark.elapsedNow())
+        telemetry.finished(
+            operation = options.operation,
+            isReadOnly = options.isReadOnly,
+            failure = failure,
+            duration = mark.elapsedNow(),
+        )
         telemetry.ended(span, failure)
         return outcome
     }
@@ -116,25 +121,37 @@ internal class TransactionRunner(
         plan: TransactionPlan,
         block: suspend Transaction.() -> T,
     ): Outcome<Commit<T>, DatabaseFailure> {
-        val refusal = refusalOf(transaction, plan)
+        val statement = transaction.statementTimeout
+        val lock = transaction.lockTimeout
+        val refusal = refusalOf(transaction, plan) ?: tightened(transaction, plan)
         if (refusal != null) return Outcome.Failure(refusal)
-        val tightened = transaction.tightened(plan.options.statementTimeout, plan.options.lockTimeout)
-        if (tightened is Outcome.Failure) return tightened
-        val value = transaction.block()
-        val failure = transaction.state.failure ?: return Outcome.Success(Commit(value, position = null))
-        return Outcome.Failure(failure)
+        try {
+            val value = transaction.block()
+            val failure = transaction.state.failure
+            return failure?.let { found -> Outcome.Failure(found) } ?: Outcome.Success(Commit(value, position = null))
+        } finally {
+            withContext(NonCancellable) { transaction.limited(statement = statement, lock = lock) }
+        }
+    }
+
+    private suspend fun tightened(transaction: RunningTransaction, plan: TransactionPlan): DatabaseFailure? {
+        val statement = minOf(a = transaction.statementTimeout, b = plan.options.statementTimeout)
+        val lock = minOf(a = transaction.lockTimeout, b = plan.options.lockTimeout)
+        val limited = transaction.limited(statement = statement, lock = lock)
+        return (limited as? Outcome.Failure)?.failure
     }
 
     private fun refusalOf(transaction: RunningTransaction, plan: TransactionPlan): DatabaseFailure? {
         val options = plan.options
-        if (transaction.tenant != plan.scope.tenant) return DatabaseFailure.ForeignTenant
-        if (!options.isReadOnly && transaction.isReadOnly) {
-            return DatabaseFailure.Incompatible(IncompatibleReason.WriteInRead)
-        }
-        if (options.isolation > transaction.isolation) {
-            return DatabaseFailure.Incompatible(IncompatibleReason.StricterIsolation)
-        }
-        return transaction.state.failure
+        val refusals = listOf(
+            DatabaseFailure.ForeignTenant to (transaction.tenant != plan.scope.tenant),
+            DatabaseFailure.Incompatible(IncompatibleReason.WriteInRead) to
+                (!options.isReadOnly && transaction.isReadOnly),
+            DatabaseFailure.Incompatible(IncompatibleReason.StricterIsolation) to
+                (options.isolation > transaction.isolation),
+        )
+        val refused = refusals.firstOrNull { (_, isRefused) -> isRefused }
+        return refused?.first ?: transaction.state.failure
     }
 
     private suspend fun <T> owned(

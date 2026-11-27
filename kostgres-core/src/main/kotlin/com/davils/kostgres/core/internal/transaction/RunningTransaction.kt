@@ -158,18 +158,18 @@ internal class RunningTransaction(
         state.consume()
     }
 
-    suspend fun tightened(statement: Duration, lock: Duration): Outcome<Unit, DatabaseFailure> {
+    suspend fun limited(statement: Duration, lock: Duration): Outcome<Unit, DatabaseFailure> {
         val settings = buildMap {
-            if (statement < statementTimeout) {
+            if (statement != statementTimeout) {
                 put(key = TransactionSettings.STATEMENT_TIMEOUT, value = TransactionSettings.of(statement))
             }
-            if (lock < lockTimeout) put(key = TransactionSettings.LOCK_TIMEOUT, value = TransactionSettings.of(lock))
+            if (lock != lockTimeout) put(key = TransactionSettings.LOCK_TIMEOUT, value = TransactionSettings.of(lock))
         }
         if (settings.isEmpty()) return Outcome.Success(Unit)
         val applied = performed { session -> session.settings(settings) }
         if (applied is Outcome.Success) {
-            statementTimeout = minOf(a = statementTimeout, b = statement)
-            lockTimeout = minOf(a = lockTimeout, b = lock)
+            statementTimeout = statement
+            lockTimeout = lock
         }
         return applied
     }

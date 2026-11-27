@@ -42,7 +42,7 @@ internal class Telemetry(
     val isStatementTraced: Boolean get() = configuration.isStatementTraced
 
     fun transaction(operation: String, isReadOnly: Boolean): Span {
-        val span = configuration.tracer.start(TRANSACTION_SPAN, SpanKind.Client)
+        val span = configuration.tracer.start(operation, SpanKind.Client)
         span.attribute(SYSTEM, POSTGRESQL)
         span.attribute(NAMESPACE, database)
         span.attribute(OPERATION, operation)
@@ -156,7 +156,6 @@ internal class Telemetry(
     }
 
     private companion object {
-        private const val TRANSACTION_SPAN: String = "kostgres.transaction"
         private const val STATEMENT_SPAN: String = "kostgres.statement"
         private const val SYSTEM: String = "db.system.name"
         private const val POSTGRESQL: String = "postgresql"
