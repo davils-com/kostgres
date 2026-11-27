@@ -16,13 +16,14 @@
 
 package com.davils.kostgres.core.internal.tls
 
+import com.davils.krypt.tls.TlsContext
 import java.net.InetAddress
 import java.net.Socket
 import java.util.Properties
 import javax.net.ssl.SSLSocketFactory
 
 internal class SealedSocketFactory(properties: Properties) : SSLSocketFactory() {
-    private val delegate: SSLSocketFactory = factoryOf(properties.getProperty(TOKEN_PROPERTY))
+    private val delegate: SSLSocketFactory = factoryOf(properties)
 
     override fun getDefaultCipherSuites(): Array<String> = delegate.defaultCipherSuites
 
@@ -42,11 +43,11 @@ internal class SealedSocketFactory(properties: Properties) : SSLSocketFactory() 
         delegate.createSocket(address, port, localAddress, localPort)
 
     companion object {
-        const val TOKEN_PROPERTY: String = "kostgresTlsToken"
-        private const val UNREGISTERED: String = "The TLS context of this connection is not registered"
+        const val CONTEXT_PROPERTY: String = "kostgresTlsContext"
+        private const val UNSEALED: String = "The connection was not opened through the sealed driver path of Kostgres"
 
-        private fun factoryOf(token: String?): SSLSocketFactory {
-            val context = token?.let(SocketFactoryRegistry::resolve) ?: throw IllegalStateException(UNREGISTERED)
+        private fun factoryOf(properties: Properties): SSLSocketFactory {
+            val context = properties[CONTEXT_PROPERTY] as? TlsContext ?: error(UNSEALED)
             return context.socketFactory()
         }
     }

@@ -265,7 +265,6 @@ public class Database internal constructor(
         scope.cancel()
         primary.pool.close()
         replicas.forEach { replica -> replica.pool.close() }
-        seams.release()
         telemetry.closed()
     }
 

@@ -17,13 +17,25 @@
 package com.davils.kostgres.core.internal.driver
 
 import com.davils.kostgres.core.endpoint.ServerAddress
+import org.postgresql.util.HostSpec
 
-internal object DriverAddress {
-    private const val SCHEME: String = "jdbc:postgresql://"
-    private const val HOST_SEPARATOR: String = ","
+internal class DriverAddress(addresses: List<ServerAddress>, database: String) {
+    val hosts: List<HostSpec> = addresses.map { address -> HostSpec(address.host.authority, address.port.value) }
 
-    fun of(addresses: List<ServerAddress>, database: String): String {
-        val authority = addresses.joinToString(HOST_SEPARATOR) { address -> address.toString() }
-        return "$SCHEME$authority/$database"
+    val url: String = SCHEME + addresses.joinToString(SEPARATOR) { address -> address.toString() } + PATH + database
+
+    val properties: Map<String, String> = mapOf(
+        HOST to addresses.joinToString(SEPARATOR) { address -> address.host.authority },
+        PORT to addresses.joinToString(SEPARATOR) { address -> address.port.value.toString() },
+        DATABASE to database,
+    )
+
+    private companion object {
+        private const val SCHEME: String = "jdbc:postgresql://"
+        private const val PATH: String = "/"
+        private const val SEPARATOR: String = ","
+        private const val HOST: String = "PGHOST"
+        private const val PORT: String = "PGPORT"
+        private const val DATABASE: String = "PGDBNAME"
     }
 }

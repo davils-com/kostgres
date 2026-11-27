@@ -39,9 +39,12 @@ Kostgres guarantees:
   JDK is never read implicitly.
 - **Only SCRAM-SHA-256 or a client certificate** authenticates a connection; the driver refuses a server that asks
   for a weaker method.
-- **Nothing is read from the file system.** The connection properties that would make the driver read
-  `.pgpass`, `pg_service.conf`, `~/.postgresql` or key files are set explicitly, the pool is configured without the
-  system property `hikaricp.configurationFile`, and Flyway reads only the scripts of a `MigrationSource`.
+- **Nothing is read from the file system.** Kostgres opens every connection itself, with properties it builds
+  completely and without defaults, and never through `DriverManager` or `Driver.connect`. The driver therefore never
+  loads `org/postgresql/driverconfig.properties`, never reads `.pgpass` or `pg_service.conf`, never parses arguments
+  out of a URL and never falls back to the files in `~/.postgresql`, because every TLS connection uses the socket
+  factory of Kostgres. A pool refuses to start while the system property `hikaricp.configurationFile` is set, and
+  Flyway reads only the scripts of a `MigrationSource`.
 - **No SQL from input.** Values are bound parameters; names are `Identifier`s, checked against a strict rule and
   quoted once.
 - **No secret in telemetry.** Passwords are `SecretText`s of krypt; events, spans, meters and failures carry neither
@@ -76,10 +79,9 @@ The following are **not** vulnerabilities in Kostgres:
 
 ## Known Limitations
 
-- **The socket factory registry.** The JDBC driver creates its SSL socket factory by reflection from a class name and
-  one string argument. Kostgres therefore keeps one process-wide registry that maps an unguessable token to the
-  krypt `TlsContext` of a database. An entry exists from the moment the database is built until it is closed; a
-  closed database removes it, and a token that is not registered fails the connection.
+- **Cancel requests travel without TLS.** PostgreSQL defines the cancel request as a separate connection that
+  carries only the process id and the secret key of the session; the driver sends it without TLS. Someone who reads
+  the network can therefore cancel a running statement, but neither read nor change data.
 - **The password reaches the driver as a string.** The JDBC driver accepts a password only as a `String`. Kostgres
   reveals the `SecretText` for the moment the driver opens a connection and keeps no copy, but the driver and the
   garbage collector decide how long that string lives.

@@ -19,51 +19,59 @@ package com.davils.kostgres.core.internal.connector
 import com.davils.kore.core.failure.rethrowIfFatal
 import com.davils.kostgres.core.credentials.Credentials
 import com.davils.kostgres.core.failure.UnsupportedReason
+import com.davils.kostgres.core.internal.driver.DriverAddress
 import com.davils.kostgres.core.internal.driver.DriverProperties
 import com.davils.kostgres.core.internal.driver.HandshakeRefusal
-import org.postgresql.Driver
+import com.davils.kostgres.core.internal.tls.SealedSocketFactory
+import com.davils.krypt.tls.TlsContext
+import org.postgresql.jdbc.PgConnection
 import java.sql.Connection
 import java.sql.SQLException
 import java.util.Properties
 
 internal class JdbcConnector(
-    private val address: String,
+    private val address: DriverAddress,
     private val properties: Map<String, String>,
     private val handshake: Handshake,
+    private val tls: TlsContext?,
     private val hasClientIdentity: Boolean,
 ) : ConnectorApi {
-    private val driver = Driver()
-
     override fun connect(credentials: Credentials, overrides: Map<String, String>): Connection {
         val password = credentials.password
         if (password == null && !hasClientIdentity) throw HandshakeRefusal(UnsupportedReason.NoClientCertificate)
         val revealed = password?.reveal { characters -> String(characters) }
-        val all = propertiesOf(DriverProperties.authenticated(credentials.user, revealed), overrides)
-        val connection = driver.connect(address, all) ?: throw SQLException(UNKNOWN_ADDRESS, UNABLE_TO_CONNECT)
+        val login = DriverProperties.authenticated(user = credentials.user, password = revealed)
+        val sealed = sealedOf(login = login, overrides = overrides)
+        val connection = PgConnection(address.hosts.toTypedArray(), sealed, address.url)
         return checked(connection)
     }
 
+    fun sealedOf(login: Map<String, String>, overrides: Map<String, String>): Properties {
+        val sealed = Properties()
+        address.properties.forEach { (name, value) -> sealed.setProperty(name, value) }
+        properties.forEach { (name, value) -> sealed.setProperty(name, value) }
+        overrides.forEach { (name, value) -> sealed.setProperty(name, value) }
+        login.forEach { (name, value) -> sealed.setProperty(name, value) }
+        tls?.let { context -> sealed[SealedSocketFactory.CONTEXT_PROPERTY] = context }
+        return sealed
+    }
+
     private fun checked(connection: Connection): Connection {
+        var isChecked = false
         try {
             handshake.check(connection)
+            isChecked = true
             return connection
-        } catch (refused: Throwable) {
-            refused.rethrowIfFatal()
-            connection.close()
-            throw refused
+        } finally {
+            if (!isChecked) discard(connection)
         }
     }
 
-    private fun propertiesOf(login: Map<String, String>, overrides: Map<String, String>): Properties {
-        val all = Properties()
-        properties.forEach { (name, value) -> all.setProperty(name, value) }
-        overrides.forEach { (name, value) -> all.setProperty(name, value) }
-        login.forEach { (name, value) -> all.setProperty(name, value) }
-        return all
-    }
-
-    private companion object {
-        private const val UNKNOWN_ADDRESS: String = "The driver does not accept the address of the database"
-        private const val UNABLE_TO_CONNECT: String = "08001"
+    private fun discard(connection: Connection) {
+        try {
+            connection.close()
+        } catch (ignored: SQLException) {
+            ignored.rethrowIfFatal()
+        }
     }
 }

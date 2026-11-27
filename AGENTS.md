@@ -104,9 +104,8 @@ not analyse them.
 - **Foreign code is contained.** Every call into the driver, the pool, Exposed and Flyway runs inside `contained` or
   `attempted` of Kore or calls `rethrowIfFatal()` first in its `catch`.
 - **Nothing global.** No mutable singletons, no static configuration, no threads or timers of the library's own: every
-  coroutine runs in the scope and on the dispatcher the caller hands in. The one exception is the registry through
-  which the driver finds the socket factory of a database, because the driver creates that factory by reflection; it
-  holds an entry for the lifetime of the database only and is documented in `SECURITY.md`.
+  coroutine runs in the scope and on the dispatcher the caller hands in. The TLS context of a connection travels in
+  the connection properties to the socket factory the driver creates by reflection, never through a registry.
 - **No logging.** Kostgres reports through konfetti events, kollect meters and spans and kollect health. Only
   `kostgres-kheck` writes log records, and only from those events.
 
@@ -118,7 +117,9 @@ messages. Kostgres is built so that a mistake of a caller fails closed.
 
 - **Nothing is read from the file system.** No file, no `.pgpass`, no `pg_service.conf`, no `~/.postgresql`, no
   trust store of the JDK, no configuration file of HikariCP and no `filesystem:` location of Flyway. Every connection
-  property that would make the driver read a file is set explicitly. Material comes from memory or through an
+  is opened through `JdbcConnector`, which builds the driver properties completely and without defaults and never
+  goes through `DriverManager` or `Driver.connect`, so the driver neither loads `driverconfig.properties` nor parses a
+  URL nor looks up a password or a service file. Material comes from memory or through an
   interface the application implements, such as the `MigrationSource` or krypt's material sources.
 - **TLS is on and verified.** Every connection speaks TLS 1.3 through a krypt `TlsContext`. Turning TLS off needs an
   explicit opt-in, and sending a password over a connection without TLS is refused by the validation of the

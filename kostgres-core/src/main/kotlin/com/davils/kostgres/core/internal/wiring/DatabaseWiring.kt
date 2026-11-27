@@ -28,17 +28,17 @@ import com.davils.kostgres.core.internal.driver.NodeRole
 import com.davils.kostgres.core.internal.pool.HikariSettings
 import com.davils.kostgres.core.internal.pool.JdbcPool
 import com.davils.kostgres.core.internal.pool.PoolApi
-import com.davils.kostgres.core.internal.tls.SocketFactoryRegistry
 import com.davils.kostgres.core.tenancy.TenancyMode
+import com.davils.krypt.tls.TlsContext
 
 internal object DatabaseWiring {
     fun seams(configuration: DatabaseConfiguration, credentials: CredentialsCache): DatabaseSeams {
         HikariSettings.requireNoConfigurationFile()
-        val token = configuration.tls.context?.takeIf { configuration.tls.isEnabled }?.let(SocketFactoryRegistry::register)
+        val tls = configuration.tls.context?.takeIf { configuration.tls.isEnabled }
         val handshake = Handshake(isRoleRestricted = configuration.tenancy.mode == TenancyMode.Row)
-        val primary = connector(configuration, configuration.endpoint.addresses, NodeRole.Primary, token, handshake)
+        val primary = connector(configuration, configuration.endpoint.addresses, NodeRole.Primary, tls, handshake)
         val replicas = configuration.replicas.addresses.mapIndexed { index, address ->
-            val replica = connector(configuration, listOf(address), NodeRole.Replica, token, handshake)
+            val replica = connector(configuration, listOf(address), NodeRole.Replica, tls, handshake)
             pooled("${configuration.name}-replica-${index + 1}", configuration, replica, credentials)
         }
         return DatabaseSeams(
@@ -46,7 +46,6 @@ internal object DatabaseWiring {
             replicas = replicas,
             handshake = handshake,
             connector = primary,
-            release = { token?.let(SocketFactoryRegistry::release) },
         )
     }
 
@@ -54,12 +53,13 @@ internal object DatabaseWiring {
         configuration: DatabaseConfiguration,
         addresses: List<ServerAddress>,
         role: NodeRole,
-        token: String?,
+        tls: TlsContext?,
         handshake: Handshake,
     ): JdbcConnector = JdbcConnector(
-        address = DriverAddress.of(addresses, configuration.endpoint.database),
-        properties = DriverProperties.of(configuration, role, token),
+        address = DriverAddress(addresses, configuration.endpoint.database),
+        properties = DriverProperties.of(configuration, role),
         handshake = handshake,
+        tls = tls,
         hasClientIdentity = configuration.tls.hasClientIdentity,
     )
 

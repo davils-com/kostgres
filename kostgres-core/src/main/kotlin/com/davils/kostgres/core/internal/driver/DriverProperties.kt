@@ -42,10 +42,10 @@ internal object DriverProperties {
     const val DISABLED: String = "disable"
     const val UNLIMITED: String = "0"
 
-    fun of(configuration: DatabaseConfiguration, role: NodeRole, token: String?): Map<String, String> = buildMap {
+    fun of(configuration: DatabaseConfiguration, role: NodeRole): Map<String, String> = buildMap {
         putAll(hardened(configuration, role))
         putAll(tuned(configuration.connection, configuration.profile))
-        putAll(transport(configuration.tls, token))
+        putAll(transport(configuration.tls))
         configuration.endpoint.schema?.let { schema -> put(CURRENT_SCHEMA, schema.value) }
     }
 
@@ -93,12 +93,11 @@ internal object DriverProperties {
         return connection.statementCacheSize.toString()
     }
 
-    private fun transport(tls: TlsConfiguration, token: String?): Map<String, String> {
-        if (!tls.isEnabled || token == null) return mapOf(SSL_MODE to DISABLED)
+    private fun transport(tls: TlsConfiguration): Map<String, String> {
+        if (!tls.isEnabled || tls.context == null) return mapOf(SSL_MODE to DISABLED)
         return mapOf(
             SSL_MODE to modeOf(tls),
             SSL_FACTORY to SealedSocketFactory::class.java.name,
-            SealedSocketFactory.TOKEN_PROPERTY to token,
             SSL_NEGOTIATION to tls.negotiation.driverValue,
             CHANNEL_BINDING to tls.channelBinding.driverValue,
         )
