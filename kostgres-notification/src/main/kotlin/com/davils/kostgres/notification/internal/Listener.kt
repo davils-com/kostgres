@@ -115,7 +115,7 @@ internal class Listener(
         val arrived = withContext(database.dispatcher) { contained { listener.getNotifications(milliseconds) } }
         val notifications = arrived.getOrNull() ?: return false
         notifications.forEach { notification ->
-            val channel = Identifier.parseOrNull(notification.name) ?: return@forEach
+            val channel = Identifier(notification.name)
             if (channel == wakeup) return@forEach
             dispatched(Notification.Message(channel, notification.parameter, notification.pid))
         }
@@ -128,9 +128,9 @@ internal class Listener(
     }
 
     private fun counted(isDelivered: Boolean) {
-        val name = database.configuration.name
-        val family = meters?.run { delivered.takeIf { isDelivered } ?: dropped } ?: return
-        family.with(name).increment()
+        val registered = meters ?: return
+        val family = registered.delivered.takeIf { isDelivered } ?: registered.dropped
+        family.with(database.configuration.name).increment()
     }
 
     private companion object {

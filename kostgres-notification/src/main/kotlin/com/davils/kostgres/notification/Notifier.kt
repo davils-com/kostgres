@@ -125,18 +125,22 @@ public class Notifier internal constructor(
         val sink = Sink(channels, configuration.bufferCapacity)
         registry.register(sink)
         try {
-            started()
-            emitAll(sink.channel)
+            if (started()) emitAll(sink.channel)
         } finally {
             registry.unregister(sink)
             sink.channel.close()
         }
     }
 
-    private suspend fun started() {
-        if (mutableState.value == NotifierState.Closed) return
-        val running = loop.load()
-        if (running != null && running.isActive) return woken()
+    private suspend fun started(): Boolean {
+        if (mutableState.value == NotifierState.Closed) return false
+        val isRunning = loop.load()?.isActive == true
+        if (isRunning) woken()
+        if (!isRunning) launched()
+        return true
+    }
+
+    private fun launched() {
         mutableState.value = NotifierState.Connecting
         val listener = Listener(
             database = database,

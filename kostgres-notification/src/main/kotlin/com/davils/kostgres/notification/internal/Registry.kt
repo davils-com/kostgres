@@ -14,29 +14,31 @@
  * limitations under the License.
  */
 
-@file:OptIn(ExperimentalAtomicApi::class)
-
 package com.davils.kostgres.notification.internal
 
 import com.davils.kostgres.core.name.Identifier
-import kotlin.concurrent.atomics.AtomicReference
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
-import kotlin.concurrent.atomics.update
 
 internal class Registry {
-    private val registered = AtomicReference<List<Sink>>(emptyList())
+    private val lock = Any()
 
-    val sinks: List<Sink> get() = registered.load()
+    @Volatile
+    private var registered: List<Sink> = emptyList()
+
+    val sinks: List<Sink> get() = registered
 
     val channels: Set<Identifier> get() = sinks.flatMapTo(mutableSetOf()) { sink -> sink.channels }
 
     fun register(sink: Sink) {
-        registered.update { sinks -> sinks + sink }
+        synchronized(lock) { registered = registered + sink }
     }
 
     fun unregister(sink: Sink) {
-        registered.update { sinks -> sinks - sink }
+        synchronized(lock) { registered = registered - sink }
     }
 
-    fun clear(): List<Sink> = registered.exchange(emptyList())
+    fun clear(): List<Sink> = synchronized(lock) {
+        val cleared = registered
+        registered = emptyList()
+        cleared
+    }
 }

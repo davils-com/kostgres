@@ -16,6 +16,7 @@
 
 package com.davils.kostgres.notification
 
+import com.davils.kollect.core.meterRegistry
 import com.davils.kore.core.outcome.Outcome
 import com.davils.kore.core.outcome.getOrNull
 import com.davils.kostgres.core.failure.DatabaseFailure
@@ -33,13 +34,17 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 private val ORDERS: Identifier = Identifier("orders")
 private val SETTLED = 20.seconds
+private val SLOW = 200.milliseconds
+private const val BURST: Int = 6
 
 private fun Notifier.subscription(): Flow<Notification> = checkNotNull(listen(setOf(ORDERS)).getOrNull())
 
@@ -98,6 +103,42 @@ class NotifierIntegrationTest : FunSpec({
                     "wait_event = 'ClientRead' and datname = '$name' and backend_type = 'client backend'",
             )
             withTimeout(SETTLED) { first.await() }.last() shouldBe Notification.Reconnected
+        } finally {
+            notifier.close()
+            scope.cancel()
+            database.close()
+            server.dropDatabase(name)
+        }
+    }
+
+    test("counts deliveries and drops, and listens again after it rested") {
+        val name = server.createDatabase()
+        val registry = meterRegistry()
+        val database = TestDatabases.secured(this, server, name) { telemetry { meters = registry } }
+        val scope = CoroutineScope(coroutineContext + Job())
+        val notifier = database.notifier(scope) {
+            pollInterval = 1.seconds
+            bufferCapacity = 1
+        }
+        try {
+            val lagged = async {
+                withTimeout(SETTLED) {
+                    val slow = notifier.subscription().onEach { delay(SLOW) }
+                    slow.first { notification -> notification is Notification.Lagged }
+                }
+            }
+            withTimeout(SETTLED) { notifier.state.first { state -> state == NotifierState.Listening } }
+            repeat(BURST) { notifier.notify(ORDERS) }
+            database.transaction { notify(ORDERS).bind() }
+            lagged.await().shouldBeInstanceOf<Notification.Lagged>()
+            withTimeout(SETTLED) { notifier.state.first { state -> state == NotifierState.Idle } }
+            val again = async { withTimeout(SETTLED) { received(notifier, count = 2) } }
+            withTimeout(SETTLED) { notifier.state.first { state -> state == NotifierState.Listening } }
+            delay(1.seconds)
+            notifier.notify(ORDERS, "again")
+            again.await()[1].shouldBeInstanceOf<Notification.Message>().payload shouldBe "again"
+            val names = registry.snapshot().families.map { family -> family.descriptor.name.value }
+            names.contains("kostgres.notifications.dropped") shouldBe true
         } finally {
             notifier.close()
             scope.cancel()
