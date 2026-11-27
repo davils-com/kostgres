@@ -93,16 +93,9 @@ public class ReplicaConfiguration internal constructor(builder: ReplicaBuilder) 
      *
      * @since 1.0.0
      */
-    public val addresses: List<ServerAddress> = parsed
-        .mapNotNull { (host, port) ->
-            host?.let { found -> ServerAddress(found, port) }
-        }.immutableList()
+    public val addresses: List<ServerAddress> = addressesOf(parsed)
 
     private val hosts: List<Pair<Host?, Port>> get() = parsed
-
-    private companion object {
-        private val MIN_CHECK_INTERVAL: Duration = 100.milliseconds
-    }
 
     override fun ValidationScope.validate() {
         each(::hosts, parsed) { (host, port) ->
@@ -116,7 +109,7 @@ public class ReplicaConfiguration internal constructor(builder: ReplicaBuilder) 
             fail(::hosts, "must name at most ${Limits.MAX_REPLICAS} replicas", ViolationCodes.INVALID_HOST)
         }
         positive(::maxDelay, maxDelay)
-        atLeast(::checkInterval, checkInterval, MIN_CHECK_INTERVAL)
+        atLeast(property = ::checkInterval, duration = checkInterval, minimum = MIN_CHECK_INTERVAL)
         if (!catchUpTimeout.isFinite() || catchUpTimeout.isNegative()) {
             fail(::catchUpTimeout, "must be finite and not negative", ViolationCodes.INVALID_DURATION)
         }
@@ -125,4 +118,13 @@ public class ReplicaConfiguration internal constructor(builder: ReplicaBuilder) 
     }
 
     override fun toString(): String = "ReplicaConfiguration(addresses=$addresses, preference=$preference)"
+
+    private companion object {
+        private val MIN_CHECK_INTERVAL: Duration = 100.milliseconds
+
+        private fun addressesOf(parsed: List<Pair<Host?, Port>>): List<ServerAddress> {
+            val addresses = parsed.mapNotNull { (host, port) -> host?.let { found -> ServerAddress(found, port) } }
+            return addresses.immutableList()
+        }
+    }
 }

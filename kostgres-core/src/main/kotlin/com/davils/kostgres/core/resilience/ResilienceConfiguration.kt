@@ -60,14 +60,14 @@ public class ResilienceConfiguration internal constructor(builder: ResilienceBui
      */
     public val bulkhead: BulkheadConfig? = builder.bulkhead
 
-    private companion object {
-        private const val MAX_ATTEMPTS: Int = 10
-    }
-
     override fun ValidationScope.validate() {
         within(::attempts, attempts, 1..MAX_ATTEMPTS)
     }
 
     override fun toString(): String = "ResilienceConfiguration(attempts=$attempts, backoff=$backoff, " +
         "circuitBreaker=${circuitBreaker != null}, bulkhead=${bulkhead != null})"
+
+    private companion object {
+        private const val MAX_ATTEMPTS: Int = 10
+    }
 }

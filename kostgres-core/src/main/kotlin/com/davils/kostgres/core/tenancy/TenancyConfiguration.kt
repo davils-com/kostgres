@@ -76,17 +76,6 @@ public class TenancyConfiguration internal constructor(builder: TenancyBuilder) 
      */
     public val isEnabled: Boolean get() = mode != TenancyMode.Disabled
 
-    private companion object {
-        private const val SEPARATOR: Char = '.'
-
-        private fun isSetting(name: String): Boolean {
-            val parts = name.split(SEPARATOR)
-            return parts.size == 2 && parts.all { part -> Identifier.parseOrNull(part) != null }
-        }
-
-        private fun isPrefix(prefix: String): Boolean = prefix.isEmpty() || Identifier.parseOrNull(prefix) != null
-    }
-
     override fun ValidationScope.validate() {
         if (!isSetting(
                 setting,
@@ -100,4 +89,15 @@ public class TenancyConfiguration internal constructor(builder: TenancyBuilder) 
 
     override fun toString(): String = "TenancyConfiguration(mode=$mode, setting=$setting, " +
         "schemaPrefix=$schemaPrefix, sharedSchemas=$sharedSchemas)"
+
+    private companion object {
+        private const val SEPARATOR: Char = '.'
+
+        private fun isSetting(name: String): Boolean {
+            val parts = name.split(SEPARATOR)
+            return parts.size == 2 && parts.all { part -> Identifier.parseOrNull(part) != null }
+        }
+
+        private fun isPrefix(prefix: String): Boolean = prefix.isEmpty() || Identifier.parseOrNull(prefix) != null
+    }
 }

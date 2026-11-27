@@ -73,6 +73,10 @@ public class Endpoint internal constructor(builder: EndpointBuilder) : Validatab
         failoverHosts.forEach { (host, port) -> host?.let { found -> add(ServerAddress(found, port)) } }
     }.immutableList()
 
+    private val host: Host? get() = primaryHost
+
+    private val failovers: List<Pair<Host?, Port>> get() = failoverHosts
+
     override fun ValidationScope.validate() {
         if (primaryHost == null) fail(::host, "must be a host name or an IP address", ViolationCodes.INVALID_HOST)
         if (primaryPort == Port.MIN) fail(::host, "must not use port 0", ViolationCodes.INVALID_HOST)
@@ -93,10 +97,6 @@ public class Endpoint internal constructor(builder: EndpointBuilder) : Validatab
     }
 
     override fun toString(): String = "Endpoint(addresses=$addresses, database=$database)"
-
-    private val host: Host? get() = primaryHost
-
-    private val failovers: List<Pair<Host?, Port>> get() = failoverHosts
 
     private fun ValidationScope.checked(host: Host?, port: Port) {
         if (host == null) fail("must be a host name or an IP address", ViolationCodes.INVALID_HOST)

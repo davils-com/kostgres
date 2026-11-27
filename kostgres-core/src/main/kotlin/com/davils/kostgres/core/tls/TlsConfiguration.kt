@@ -70,14 +70,10 @@ public class TlsConfiguration internal constructor(builder: TlsBuilder) : Valida
      *
      * @since 1.0.0
      */
-    public val hasClientIdentity: Boolean get() = context?.configuration?.identities?.isNotEmpty() == true
+    public val hasClientIdentity: Boolean get() = context?.run { configuration.identities.isNotEmpty() } == true
 
     private val hasPostgresProtocol: Boolean
-        get() = context?.configuration?.applicationProtocols?.contains(APPLICATION_PROTOCOL) == true
-
-    private companion object {
-        private const val APPLICATION_PROTOCOL: String = "postgresql"
-    }
+        get() = context?.run { APPLICATION_PROTOCOL in configuration.applicationProtocols } == true
 
     override fun ValidationScope.validate() {
         if (isDisabled) {
@@ -103,4 +99,8 @@ public class TlsConfiguration internal constructor(builder: TlsBuilder) : Valida
 
     override fun toString(): String =
         "TlsConfiguration(isEnabled=$isEnabled, channelBinding=$channelBinding, negotiation=$negotiation)"
+
+    private companion object {
+        private const val APPLICATION_PROTOCOL: String = "postgresql"
+    }
 }

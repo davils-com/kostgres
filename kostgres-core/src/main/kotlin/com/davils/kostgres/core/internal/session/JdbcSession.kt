@@ -35,7 +35,10 @@ internal class JdbcSession(private val connection: Connection, private val evict
     }
 
     override fun settings(settings: Map<String, String>): DriverOutcome<Unit> = attempt {
-        if (settings.isEmpty()) return@attempt
+        if (settings.isNotEmpty()) applied(settings)
+    }
+
+    private fun applied(settings: Map<String, String>) {
         val sql = "select " + settings.keys.joinToString { SETTING }
         connection.prepareStatement(sql).use { statement ->
             val values = settings.flatMap { (name, value) -> listOf(name, value) }

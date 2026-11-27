@@ -31,15 +31,15 @@ internal object TransactionSettings {
 
     fun limits(options: TransactionOptions, applicationName: String): Limited {
         val remaining = options.deadline?.remaining ?: Duration.INFINITE
-        val statement = minOf(options.statementTimeout, remaining)
-        val total = minOf(options.timeout, remaining)
-        val lock = minOf(options.lockTimeout, statement)
+        val statement = minOf(a = options.statementTimeout, b = remaining)
+        val total = minOf(a = options.timeout, b = remaining)
+        val lock = minOf(a = options.lockTimeout, b = statement)
         val settings = buildMap {
-            put(STATEMENT_TIMEOUT, of(statement))
-            put(LOCK_TIMEOUT, of(lock))
-            put(IDLE_TIMEOUT, of(options.idleTimeout))
-            put(TRANSACTION_TIMEOUT, of(total))
-            labelOf(applicationName, options.operation)?.let { label -> put(APPLICATION_NAME, label) }
+            put(key = STATEMENT_TIMEOUT, value = of(statement))
+            put(key = LOCK_TIMEOUT, value = of(lock))
+            put(key = IDLE_TIMEOUT, value = of(options.idleTimeout))
+            put(key = TRANSACTION_TIMEOUT, value = of(total))
+            labelOf(applicationName, options.operation)?.let { label -> put(key = APPLICATION_NAME, value = label) }
         }
         return Limited(settings = settings, statementTimeout = statement, lockTimeout = lock)
     }

@@ -43,8 +43,8 @@ class DatabaseIntegrationTest : FunSpec({
                 execute(statement("create table users (id bigint primary key, email text not null unique)")).bind()
                 execute(
                     statement("insert into users values (:id, :email)") {
-                        long("id", 1)
-                        text("email", "a@example.com")
+                        long(name = "id", value = 1)
+                        text(name = "email", value = "a@example.com")
                     },
                 ).bind()
             } shouldBe Outcome.Success(1L)

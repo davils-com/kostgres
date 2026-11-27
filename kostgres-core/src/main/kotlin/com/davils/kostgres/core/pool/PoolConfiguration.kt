@@ -103,30 +103,31 @@ public class PoolConfiguration internal constructor(builder: PoolBuilder) : Vali
      */
     public val idle: Int get() = minIdle ?: maxSize
 
+    override fun ValidationScope.validate() {
+        within(::maxSize, maxSize, 1..Limits.MAX_POOL_SIZE)
+        if (maxSize > LARGE_POOL) warn(::maxSize, "is larger than PostgreSQL serves well", ViolationCodes.LARGE_POOL)
+        minIdle?.let { count -> within(::minIdle, count, 0..maxSize) }
+        atLeast(property = ::borrowTimeout, duration = borrowTimeout, minimum = MIN_BORROW_TIMEOUT)
+        atLeast(property = ::validationTimeout, duration = validationTimeout, minimum = MIN_BORROW_TIMEOUT)
+        shorter(::validationTimeout, validationTimeout, ::borrowTimeout)
+        atLeast(property = ::maxLifetime, duration = maxLifetime, minimum = MIN_LIFETIME)
+        atLeast(property = ::idleTimeout, duration = idleTimeout, minimum = MIN_IDLE_TIMEOUT)
+        atLeast(property = ::keepalive, duration = keepalive, minimum = MIN_KEEPALIVE)
+        shorter(::keepalive, keepalive, ::maxLifetime)
+        val leak = leakDetection ?: return
+        atLeast(property = ::leakDetection, duration = leak, minimum = MIN_LEAK_DETECTION)
+    }
+
+    override fun toString(): String =
+        "PoolConfiguration(maxSize=$maxSize, minIdle=${minIdle ?: NONE}, borrowTimeout=$borrowTimeout, validationTimeout=$validationTimeout, maxLifetime=$maxLifetime, idleTimeout=$idleTimeout, keepalive=$keepalive, leakDetection=${leakDetection ?: NONE})"
+
     private companion object {
         private const val LARGE_POOL: Int = 64
+        private const val NONE: String = "none"
         private val MIN_BORROW_TIMEOUT: Duration = 250.milliseconds
         private val MIN_LIFETIME: Duration = 30.seconds
         private val MIN_IDLE_TIMEOUT: Duration = 10.seconds
         private val MIN_KEEPALIVE: Duration = 30.seconds
         private val MIN_LEAK_DETECTION: Duration = 2.seconds
     }
-
-    override fun ValidationScope.validate() {
-        within(::maxSize, maxSize, 1..Limits.MAX_POOL_SIZE)
-        if (maxSize > LARGE_POOL) warn(::maxSize, "is larger than PostgreSQL serves well", ViolationCodes.LARGE_POOL)
-        minIdle?.let { count -> within(::minIdle, count, 0..maxSize) }
-        atLeast(::borrowTimeout, borrowTimeout, MIN_BORROW_TIMEOUT)
-        atLeast(::validationTimeout, validationTimeout, MIN_BORROW_TIMEOUT)
-        shorter(::validationTimeout, validationTimeout, ::borrowTimeout)
-        atLeast(::maxLifetime, maxLifetime, MIN_LIFETIME)
-        atLeast(::idleTimeout, idleTimeout, MIN_IDLE_TIMEOUT)
-        atLeast(::keepalive, keepalive, MIN_KEEPALIVE)
-        shorter(::keepalive, keepalive, ::maxLifetime)
-        val leak = leakDetection ?: return
-        atLeast(::leakDetection, leak, MIN_LEAK_DETECTION)
-    }
-
-    override fun toString(): String =
-        "PoolConfiguration(maxSize=$maxSize, minIdle=$minIdle, borrowTimeout=$borrowTimeout, validationTimeout=$validationTimeout, maxLifetime=$maxLifetime, idleTimeout=$idleTimeout, keepalive=$keepalive, leakDetection=$leakDetection)"
 }

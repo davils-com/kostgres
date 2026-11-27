@@ -92,8 +92,7 @@ public sealed interface Host {
             val address = IpAddress.parseOrNull(text)
             if (address != null) return Literal(address)
             val name = text.lowercase()
-            if (!isHostName(name)) return null
-            return Named(name)
+            return Named(name).takeIf { isHostName(name) }
         }
 
         /**

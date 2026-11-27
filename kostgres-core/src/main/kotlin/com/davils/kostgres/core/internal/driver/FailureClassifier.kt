@@ -39,8 +39,7 @@ internal class FailureClassifier(private val isDiagnosticsEnabled: Boolean, priv
     private fun answered(failure: DriverFailure.Answered, phase: Phase, isCancelled: Boolean): DatabaseFailure {
         val state = SqlState.parseOrNull(failure.state) ?: return DatabaseFailure.Connection(phase, null)
         val timeout = timeoutOf(state.condition, isCancelled)
-        if (timeout != null) return DatabaseFailure.Timeout(timeout, phase)
-        return DatabaseFailure.Server(
+        return timeout?.let { kind -> DatabaseFailure.Timeout(kind, phase) } ?: DatabaseFailure.Server(
             state = state,
             constraint = failure.constraint,
             table = failure.table,

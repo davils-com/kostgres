@@ -35,8 +35,8 @@ internal object JdbcFailures {
 
     fun ofBorrow(exception: SQLException): DriverFailure {
         if (exception !is SQLTransientConnectionException) return of(exception)
-        val cause = exception.cause as? SQLException ?: return DriverFailure.TimedOut(exception.message)
-        return of(cause)
+        val cause = exception.cause as? SQLException
+        return cause?.let(::of) ?: DriverFailure.TimedOut(exception.message)
     }
 
     private fun refused(causes: List<Throwable>): DriverFailure? {

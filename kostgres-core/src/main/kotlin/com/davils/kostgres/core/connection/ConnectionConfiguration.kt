@@ -115,11 +115,6 @@ public class ConnectionConfiguration internal constructor(builder: ConnectionBui
      */
     public val fetchSize: Int = builder.fetchSize
 
-    private companion object {
-        private const val MAX_PREPARE_THRESHOLD: Int = 1_000
-        private const val MAX_STATEMENT_CACHE_SIZE: Int = 10_000
-    }
-
     override fun ValidationScope.validate() {
         wholeSeconds(::connectTimeout, connectTimeout)
         wholeSeconds(::loginTimeout, loginTimeout)
@@ -137,5 +132,11 @@ public class ConnectionConfiguration internal constructor(builder: ConnectionBui
     }
 
     override fun toString(): String =
-        "ConnectionConfiguration(connectTimeout=$connectTimeout, loginTimeout=$loginTimeout, socketTimeout=$socketTimeout, cancelTimeout=$cancelTimeout, isKeepAlive=$isKeepAlive, isTcpNoDelay=$isTcpNoDelay, prepareThreshold=$prepareThreshold, statementCacheSize=$statementCacheSize, isBatchRewritten=$isBatchRewritten, maxResultBuffer=$maxResultBuffer, fetchSize=$fetchSize)"
+        "ConnectionConfiguration(connectTimeout=$connectTimeout, loginTimeout=$loginTimeout, socketTimeout=$socketTimeout, cancelTimeout=$cancelTimeout, isKeepAlive=$isKeepAlive, isTcpNoDelay=$isTcpNoDelay, prepareThreshold=$prepareThreshold, statementCacheSize=$statementCacheSize, isBatchRewritten=$isBatchRewritten, maxResultBuffer=${maxResultBuffer ?: NONE}, fetchSize=$fetchSize)"
+
+    private companion object {
+        private const val NONE: String = "none"
+        private const val MAX_PREPARE_THRESHOLD: Int = 1_000
+        private const val MAX_STATEMENT_CACHE_SIZE: Int = 10_000
+    }
 }

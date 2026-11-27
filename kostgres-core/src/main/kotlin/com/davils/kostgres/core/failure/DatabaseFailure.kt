@@ -140,7 +140,7 @@ public sealed interface DatabaseFailure {
 
         override fun hashCode(): Int = listOf(kind, phase, limit).hashCode()
 
-        override fun toString(): String = "Timeout(kind=$kind, phase=$phase, limit=$limit)"
+        override fun toString(): String = "Timeout(kind=$kind, phase=$phase, limit=${limit ?: "none"})"
     }
 
     /**

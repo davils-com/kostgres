@@ -38,6 +38,7 @@ public interface Transactions {
      * lost connection, runs [block] again as the resilience of the database allows; [block] must therefore have no
      * effects outside the database, or the options must switch retrying off.
      *
+     * @param T the type of the result.
      * @param options tunes the transaction.
      * @param block the work.
      * @return the value of [block], or why the transaction failed.
@@ -53,6 +54,7 @@ public interface Transactions {
      * Runs [block] in a transaction that only reads, on the primary or on a replica as its read preference decides,
      * and ends it. It is tried again like [transaction].
      *
+     * @param T the type of the result.
      * @param options tunes the transaction.
      * @param block the work.
      * @return the value of [block], or why the transaction failed.

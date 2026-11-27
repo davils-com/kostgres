@@ -126,18 +126,6 @@ public class TransactionOptions internal constructor(builder: TransactionOptions
 
     private val socketTimeout: Duration = builder.socketTimeout
 
-    private companion object {
-        private const val MAX_OPERATION_LENGTH: Int = 32
-
-        private fun isOperation(name: String): Boolean {
-            if (name.isEmpty() || name.length > MAX_OPERATION_LENGTH) return false
-            return name.all(::isOperationCharacter)
-        }
-
-        private fun isOperationCharacter(character: Char): Boolean =
-            character in 'a'..'z' || character in '0'..'9' || character in "._-"
-    }
-
     override fun ValidationScope.validate() {
         if (!isOperation(operation)) {
             fail(
@@ -157,4 +145,16 @@ public class TransactionOptions internal constructor(builder: TransactionOptions
 
     override fun toString(): String = "TransactionOptions(operation=$operation, isolation=$isolation, " +
         "isReadOnly=$isReadOnly, isRetried=$isRetried)"
+
+    private companion object {
+        private const val MAX_OPERATION_LENGTH: Int = 32
+
+        private fun isOperation(name: String): Boolean {
+            if (name.isEmpty() || name.length > MAX_OPERATION_LENGTH) return false
+            return name.all(::isOperationCharacter)
+        }
+
+        private fun isOperationCharacter(character: Char): Boolean =
+            character in 'a'..'z' || character in '0'..'9' || character in "._-"
+    }
 }
