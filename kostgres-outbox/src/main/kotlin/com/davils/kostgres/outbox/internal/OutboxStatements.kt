@@ -23,7 +23,6 @@ import com.davils.kostgres.core.statement.SqlType
 import com.davils.kostgres.core.statement.Statement
 import com.davils.kostgres.core.statement.statement
 import com.davils.kostgres.outbox.DeadLetter
-import com.davils.kostgres.outbox.Delivery
 import com.davils.kostgres.outbox.OutboxMessage
 import kotlin.time.Duration
 import kotlin.time.DurationUnit
@@ -51,15 +50,22 @@ internal class OutboxStatements(schema: Identifier) {
         int(name = LIMIT, value = limit)
     }
 
+    fun payload(claimed: Claimed): Statement =
+        statement("select payload from :messages where id = :id and lease = :lease") {
+            identifier(name = MESSAGES, value = messages)
+            uuid(name = ID, value = claimed.id)
+            uuid(name = LEASE, value = claimed.lease)
+        }
+
     fun published(claimed: Claimed): Statement = statement("delete from :messages where id = :id and lease = :lease") {
         identifier(name = MESSAGES, value = messages)
-        uuid(name = ID, value = claimed.delivery.id)
+        uuid(name = ID, value = claimed.id)
         uuid(name = LEASE, value = claimed.lease)
     }
 
     fun postponed(claimed: Claimed, pause: Duration): Statement = statement(POSTPONE) {
         identifier(name = MESSAGES, value = messages)
-        uuid(name = ID, value = claimed.delivery.id)
+        uuid(name = ID, value = claimed.id)
         uuid(name = LEASE, value = claimed.lease)
         double(name = "pause", value = pause.toDouble(DurationUnit.SECONDS))
     }
@@ -67,7 +73,7 @@ internal class OutboxStatements(schema: Identifier) {
     fun buried(claimed: Claimed, error: String): Statement = statement(BURY) {
         identifier(name = MESSAGES, value = messages)
         identifier(name = DEAD, value = deadLetters)
-        uuid(name = ID, value = claimed.delivery.id)
+        uuid(name = ID, value = claimed.id)
         uuid(name = LEASE, value = claimed.lease)
         text(name = "error", value = error.take(MAX_ERROR_LENGTH))
     }
@@ -136,8 +142,8 @@ internal class OutboxStatements(schema: Identifier) {
                 "attempts = claimed.attempts + 1 " +
                 "from candidate " +
                 "where claimed.position = candidate.position " +
-                "returning claimed.position, claimed.id, claimed.topic, claimed.key, claimed.payload, " +
-                "claimed.attempts, claimed.created_at"
+                "returning claimed.position, claimed.id, claimed.topic, claimed.key, claimed.attempts, " +
+                "claimed.created_at"
 
         private const val POSTPONE: String =
             "update :messages " +
@@ -159,20 +165,15 @@ internal class OutboxStatements(schema: Identifier) {
                 "insert into :messages (id, topic, key, payload, created_at) " +
                 "select id, topic, key, payload, created_at from moved"
 
-        fun claimedOf(row: Row, lease: Uuid): Claimed {
-            val message = OutboxMessage(
-                topic = row[TOPIC, SqlType.Text],
-                key = row[KEY, SqlType.Text],
-                payload = row[PAYLOAD, SqlType.Bytea],
-            )
-            val delivery = Delivery(
-                id = row[ID, SqlType.Uuid],
-                message = message,
-                attempt = row[ATTEMPTS, SqlType.Int4],
-                createdAt = row[CREATED_AT, SqlType.Timestamptz],
-            )
-            return Claimed(position = row["position", SqlType.Int8], lease = lease, delivery = delivery)
-        }
+        fun claimedOf(row: Row, lease: Uuid): Claimed = Claimed(
+            position = row["position", SqlType.Int8],
+            lease = lease,
+            id = row[ID, SqlType.Uuid],
+            topic = row[TOPIC, SqlType.Text],
+            key = row[KEY, SqlType.Text],
+            attempt = row[ATTEMPTS, SqlType.Int4],
+            createdAt = row[CREATED_AT, SqlType.Timestamptz],
+        )
 
         fun deadLetterOf(row: Row): DeadLetter {
             val message = OutboxMessage(

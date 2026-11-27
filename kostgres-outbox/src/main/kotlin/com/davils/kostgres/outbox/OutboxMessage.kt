@@ -24,8 +24,9 @@ import com.davils.kostgres.outbox.internal.isText
  * A message of the outbox: its topic, the key that orders it among the messages of the same topic and key, and its
  * payload.
  *
- * @property topic where the message goes, one to 200 characters without control characters.
- * @property key the key, one to 200 characters without control characters; the messages of one topic and key are
+ * @property topic where the message goes, one to 200 characters, counted as Unicode code points, without control
+ *   characters.
+ * @property key the key, one to 200 code points without control characters; the messages of one topic and key are
  *   published in the order their transactions committed.
  * @param payload the body, at most 1 MiB.
  * @throws IllegalArgumentException if a part breaks its rule.

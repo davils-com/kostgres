@@ -23,6 +23,8 @@ import com.davils.kore.core.outcome.Outcome
 import com.davils.kore.core.outcome.getOrNull
 import com.davils.kostgres.core.Database
 import com.davils.kostgres.core.credentials.Credentials
+import com.davils.kostgres.core.failure.Condition
+import com.davils.kostgres.core.failure.DatabaseFailure
 import com.davils.kostgres.core.name.Identifier
 import com.davils.kostgres.core.statement.SqlType
 import com.davils.kostgres.core.statement.statement
@@ -274,6 +276,35 @@ class OutboxIntegrationTest : FunSpec({
         }
     }
 
+    test("refuses rows in the database that the outbox could not read back") {
+        val name = server.createDatabase(owner = Roles.OWNER)
+        val database = TestDatabases.secured(this, server, name)
+        try {
+            val outbox = database.outbox { quick() }
+            migrated(outbox)
+            val inserts = listOf(
+                "insert into kostgres_outbox.outbox_message (topic, key, payload) values (:topic, 'k', '\\x00')",
+                "insert into kostgres_outbox.outbox_dead_letter " +
+                    "(id, topic, key, payload, created_at, attempts, error) " +
+                    "values (uuidv7(), :topic, 'k', '\\x00', now(), 0, 'e')",
+            )
+            val emoji = "\uD83D\uDE00"
+            for (sql in inserts) {
+                listOf("a\u0001", "a\u0085", emoji.repeat(LONGEST_TEXT + 1)).forEach { topic ->
+                    val refused = statement(sql) { text(name = "topic", value = topic) }
+                    val outcome = database.transaction(options = { isRetried = false }) { execute(refused).bind() }
+                    val failure = outcome.shouldBeInstanceOf<Outcome.Failure<DatabaseFailure>>().failure
+                    failure.shouldBeInstanceOf<DatabaseFailure.Server>().condition shouldBe Condition.CheckViolation
+                }
+                val accepted = statement(sql) { text(name = "topic", value = emoji.repeat(LONGEST_TEXT)) }
+                database.transaction { execute(accepted).bind() } shouldBe Outcome.Success(1L)
+            }
+        } finally {
+            database.close()
+            server.dropDatabase(name)
+        }
+    }
+
     test("tries a publisher that outlasts its timeout again") {
         val name = server.createDatabase(owner = Roles.OWNER)
         val database = TestDatabases.secured(this, server, name)
@@ -305,6 +336,7 @@ class OutboxIntegrationTest : FunSpec({
 })
 
 private const val KEYED: Int = 15
+private const val LONGEST_TEXT: Int = 200
 private const val OUTBOX_PUBLISHED: String = "kostgres.outbox.published"
 private const val OUTBOX_FAILED: String = "kostgres.outbox.failed"
 private const val OUTBOX_DEAD_LETTERED: String = "kostgres.outbox.dead_lettered"

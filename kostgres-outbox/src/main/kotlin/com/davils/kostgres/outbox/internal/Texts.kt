@@ -19,5 +19,9 @@ package com.davils.kostgres.outbox.internal
 internal const val MAX_TEXT_LENGTH: Int = 200
 internal const val MAX_PAYLOAD_BYTES: Int = 1024 * 1024
 
-internal fun isText(text: String, maxLength: Int): Boolean =
-    text.length in 1..maxLength && text.none { character -> character.isISOControl() }
+internal const val CONTROLS: String = """'[\u0001-\u001f\u007f-\u009f]'"""
+
+internal fun isText(text: String, maxLength: Int): Boolean {
+    val length = text.codePointCount(beginIndex = 0, endIndex = text.length)
+    return length in 1..maxLength && text.codePoints().noneMatch(Character::isISOControl)
+}

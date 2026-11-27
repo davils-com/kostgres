@@ -74,6 +74,18 @@ class OutboxTest : FunSpec({
             message.payload.size shouldBe LARGEST
         }
 
+        test("counts its texts in code points, as the database does") {
+            val emoji = "\uD83D\uDE00"
+            val longest = OutboxMessage(topic = emoji.repeat(LONGEST), key = "k", payload = ByteArray(0))
+            longest.topic.length shouldBe LONGEST * 2
+            shouldThrow<IllegalArgumentException> {
+                OutboxMessage(topic = emoji.repeat(LONGEST + 1), key = "k", payload = ByteArray(0))
+            }
+            shouldThrow<IllegalArgumentException> {
+                OutboxMessage(topic = "t\u0085", key = "k", payload = ByteArray(0))
+            }
+        }
+
         test("refuses an empty, a too long or a controlled text and a too large payload") {
             shouldThrow<IllegalArgumentException> { OutboxMessage(topic = "", key = "k", payload = ByteArray(0)) }
             shouldThrow<IllegalArgumentException> {

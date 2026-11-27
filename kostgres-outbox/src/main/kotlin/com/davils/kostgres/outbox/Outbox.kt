@@ -127,7 +127,7 @@ public class Outbox internal constructor(
     /**
      * The messages the relays gave up on, the oldest failure first.
      *
-     * @param limit how many to read, from 1 to 1000; 100 by default.
+     * @param limit how many to read, from 1 to 100; 20 by default, since each holds its payload of up to 1 MiB.
      * @return the dead letters, or why reading them failed.
      * @throws IllegalArgumentException if [limit] is out of range.
      * @since 1.0.0
@@ -169,8 +169,8 @@ public class Outbox internal constructor(
 
     private companion object {
         private const val LOCK_PREFIX: String = "kostgres.outbox/"
-        private const val DEFAULT_LIMIT: Int = 100
-        private const val MAX_LIMIT: Int = 1_000
+        private const val DEFAULT_LIMIT: Int = 20
+        private const val MAX_LIMIT: Int = 100
         private val HISTORY: Identifier = Identifier("outbox_history")
 
         private fun metersOf(database: Database): OutboxMeters? {

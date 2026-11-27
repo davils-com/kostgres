@@ -33,8 +33,8 @@ private fun tablesOf(schema: String): List<String> = listOf(
     "create table $schema.outbox_message (" +
         "position bigint generated always as identity primary key, " +
         "id uuid not null default uuidv7() unique, " +
-        "topic text not null check (char_length(topic) between 1 and $MAX_TEXT_LENGTH), " +
-        "key text not null check (char_length(key) between 1 and $MAX_TEXT_LENGTH), " +
+        "topic text not null check (char_length(topic) between 1 and $MAX_TEXT_LENGTH and topic !~ $CONTROLS), " +
+        "key text not null check (char_length(key) between 1 and $MAX_TEXT_LENGTH and key !~ $CONTROLS), " +
         "payload bytea not null check (octet_length(payload) <= $MAX_PAYLOAD_BYTES), " +
         "created_at timestamptz not null default now(), " +
         "available_at timestamptz not null default now(), " +
@@ -46,9 +46,9 @@ private fun tablesOf(schema: String): List<String> = listOf(
     "create index outbox_message_due on $schema.outbox_message (available_at, position)",
     "create table $schema.outbox_dead_letter (" +
         "id uuid primary key, " +
-        "topic text not null, " +
-        "key text not null, " +
-        "payload bytea not null, " +
+        "topic text not null check (char_length(topic) between 1 and $MAX_TEXT_LENGTH and topic !~ $CONTROLS), " +
+        "key text not null check (char_length(key) between 1 and $MAX_TEXT_LENGTH and key !~ $CONTROLS), " +
+        "payload bytea not null check (octet_length(payload) <= $MAX_PAYLOAD_BYTES), " +
         "created_at timestamptz not null, " +
         "attempts integer not null, " +
         "failed_at timestamptz not null default now(), " +
@@ -56,7 +56,8 @@ private fun tablesOf(schema: String): List<String> = listOf(
         ")",
     "create index outbox_dead_letter_failed on $schema.outbox_dead_letter (failed_at, id)",
     "create table $schema.inbox_message (" +
-        "consumer text not null check (char_length(consumer) between 1 and $MAX_TEXT_LENGTH), " +
+        "consumer text not null check " +
+        "(char_length(consumer) between 1 and $MAX_TEXT_LENGTH and consumer !~ $CONTROLS), " +
         "id uuid not null, " +
         "processed_at timestamptz not null default now(), " +
         "primary key (consumer, id)" +

@@ -16,7 +16,15 @@
 
 package com.davils.kostgres.outbox.internal
 
-import com.davils.kostgres.outbox.Delivery
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
-internal data class Claimed(val position: Long, val lease: Uuid, val delivery: Delivery)
+internal data class Claimed(
+    val position: Long,
+    val lease: Uuid,
+    val id: Uuid,
+    val topic: String,
+    val key: String,
+    val attempt: Int,
+    val createdAt: Instant,
+)
