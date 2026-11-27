@@ -30,6 +30,7 @@ internal fun fakeConnection(answer: (String) -> FakeAnswer = { FakeAnswer() }): 
         },
         "createStatement" to { _ -> FakeStatement(sql = null, answer = answer).proxy() },
         "unwrap" to { _ -> throw SQLException("A fake connection unwraps to nothing", "0A000") },
+        "isValid" to { _ -> true },
     )
     return proxyOf(Connection::class.java, handlers)
 }
