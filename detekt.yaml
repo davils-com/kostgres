@@ -149,6 +149,7 @@ style:
       - '**/migration/Migrated.kt'
       - '**/migration/MigrationFailure.kt'
       - '**/migration/Step.kt'
+      - '**/notification/Notification.kt'
   # The compiler rejects an explicit Unit return type as redundant under warnings as errors.
   OptionalUnit:
     active: false
