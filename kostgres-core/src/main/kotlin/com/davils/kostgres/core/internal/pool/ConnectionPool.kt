@@ -28,16 +28,25 @@ import com.davils.kostgres.core.internal.credentials.CredentialsCache
 import com.davils.kostgres.core.internal.driver.DriverFailure
 import com.davils.kostgres.core.internal.driver.DriverOutcome
 import com.davils.kostgres.core.internal.driver.FailureClassifier
+import com.davils.kostgres.core.internal.driver.JdbcFailures
 import com.davils.kostgres.core.internal.session.SessionApi
 import com.davils.kostgres.core.pool.PoolConfiguration
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -62,7 +71,10 @@ internal class ConnectionPool(
 
     suspend fun borrow(): PoolBorrow {
         if (closed.load()) return PoolBorrow.Refused(DatabaseFailure.Closed)
-        val deadline = Deadline.after(configuration.borrowTimeout, timeSource)
+        return within(Deadline.after(configuration.borrowTimeout, timeSource))
+    }
+
+    private suspend fun within(deadline: Deadline): PoolBorrow {
         if (!admission.enter(deadline.remaining)) return PoolBorrow.Refused(exhausted())
         var isLent = false
         try {
@@ -100,35 +112,48 @@ internal class ConnectionPool(
     private suspend fun admitted(deadline: Deadline): PoolBorrow {
         val known = attempted { credentials.current() }
         if (known.isFailure) return PoolBorrow.Refused(DatabaseFailure.Connection(Phase.Connect))
-        val first = obtained(deadline) ?: return PoolBorrow.Refused(exhausted())
-        val outcome = renewed(first, deadline) ?: return PoolBorrow.Refused(exhausted())
-        return when (outcome) {
-            is DriverOutcome.Done -> lent(outcome.value)
-            is DriverOutcome.Failed -> PoolBorrow.Refused(refusalOf(outcome.failure))
-        }
+        val outcome = obtained(deadline)?.let { first -> renewed(first, deadline) }
+        return borrowOf(outcome)
+    }
+
+    private fun borrowOf(outcome: DriverOutcome<SessionApi>?): PoolBorrow = when (outcome) {
+        null -> PoolBorrow.Refused(exhausted())
+        is DriverOutcome.Done -> lent(outcome.value)
+        is DriverOutcome.Failed -> PoolBorrow.Refused(refusalOf(outcome.failure))
     }
 
     private suspend fun renewed(first: DriverOutcome<SessionApi>, deadline: Deadline): DriverOutcome<SessionApi>? {
-        if (!isLoginRejected(first)) return first
-        val refreshed = attempted { credentials.refresh(isRefused = true) }
-        if (refreshed.isFailure) return first
+        if (!isLoginRejected(first) || !isRefreshed()) return first
         retire()
         return obtained(deadline)
     }
 
+    private suspend fun isRefreshed(): Boolean {
+        val refreshed = attempted { credentials.refresh(isRefused = true) }
+        return !refreshed.isFailure
+    }
+
     private suspend fun obtained(deadline: Deadline): DriverOutcome<SessionApi>? {
+        val since = api.failures.value.sequence
         val pending = scope.async(dispatcher) { api.borrow() }
+        val lent = flow { emit(pending.await()) }
         var isTaken = false
         try {
-            val outcome = withTimeoutOrNull(deadline.remaining) { pending.await() }
-            isTaken = outcome != null
+            val outcome = withTimeoutOrNull(deadline.remaining) { merge(lent, failedSince(since)).first() }
+            isTaken = outcome is DriverOutcome.Done
             return outcome
         } finally {
             if (!isTaken) pending.invokeOnCompletion { abandoned(pending) }
         }
     }
 
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private fun failedSince(sequence: Long): Flow<DriverOutcome<SessionApi>> {
+        val fresh = api.failures.filter { failure -> failure.sequence > sequence }
+        val causes = fresh.mapNotNull { failure -> failure.cause }
+        return causes.map { cause -> DriverOutcome.Failed(JdbcFailures.of(cause)) }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun abandoned(pending: Deferred<DriverOutcome<SessionApi>>) {
         if (pending.isCancelled) return
         val outcome = pending.getCompleted()

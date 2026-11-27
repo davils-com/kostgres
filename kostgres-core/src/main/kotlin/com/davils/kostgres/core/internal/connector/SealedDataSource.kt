@@ -17,6 +17,10 @@
 package com.davils.kostgres.core.internal.connector
 
 import com.davils.kostgres.core.internal.credentials.CredentialsCache
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.io.PrintWriter
 import java.sql.Connection
 import java.sql.SQLException
@@ -29,12 +33,21 @@ internal class SealedDataSource(
     private val credentials: CredentialsCache,
     private val overrides: Map<String, String> = emptyMap(),
 ) : DataSource {
+    private val reported = MutableStateFlow(ConnectFailure.NONE)
     private var writer: PrintWriter? = null
     private var timeout: Int = 0
 
+    val failures: StateFlow<ConnectFailure> = reported.asStateFlow()
+
+    @Suppress("MissingUseCall")
     override fun getConnection(): Connection {
-        val current = credentials.latest ?: throw SQLException(NO_CREDENTIALS, UNABLE_TO_CONNECT)
-        return connector.connect(current, overrides)
+        try {
+            val current = credentials.latest ?: throw SQLException(NO_CREDENTIALS, UNABLE_TO_CONNECT)
+            return connector.connect(current, overrides)
+        } catch (failed: SQLException) {
+            reported.update { last -> ConnectFailure(sequence = last.sequence + 1, cause = failed) }
+            throw failed
+        }
     }
 
     override fun getConnection(username: String?, password: String?): Connection = connection

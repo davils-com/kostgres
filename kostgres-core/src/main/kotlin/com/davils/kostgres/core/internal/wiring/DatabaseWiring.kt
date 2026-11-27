@@ -70,6 +70,6 @@ internal object DatabaseWiring {
         credentials: CredentialsCache,
     ): PoolApi {
         val source = SealedDataSource(connector, credentials)
-        return JdbcPool(HikariSettings.of(name, configuration.pool, source))
+        return JdbcPool(HikariSettings.of(name, configuration.pool, source), source.failures)
     }
 }

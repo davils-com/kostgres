@@ -16,10 +16,14 @@
 
 package com.davils.kostgres.core.internal.pool
 
+import com.davils.kostgres.core.internal.connector.ConnectFailure
 import com.davils.kostgres.core.internal.driver.DriverOutcome
 import com.davils.kostgres.core.internal.session.SessionApi
+import kotlinx.coroutines.flow.StateFlow
 
 internal interface PoolApi {
+    val failures: StateFlow<ConnectFailure>
+
     fun borrow(): DriverOutcome<SessionApi>
 
     fun retire()

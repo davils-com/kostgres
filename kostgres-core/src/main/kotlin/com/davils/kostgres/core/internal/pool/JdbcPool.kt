@@ -16,15 +16,18 @@
 
 package com.davils.kostgres.core.internal.pool
 
+import com.davils.kostgres.core.internal.connector.ConnectFailure
 import com.davils.kostgres.core.internal.driver.DriverOutcome
 import com.davils.kostgres.core.internal.driver.JdbcFailures
 import com.davils.kostgres.core.internal.session.JdbcSession
 import com.davils.kostgres.core.internal.session.SessionApi
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
+import kotlinx.coroutines.flow.StateFlow
 import java.sql.SQLException
 
-internal class JdbcPool(private val settings: HikariConfig) : PoolApi {
+internal class JdbcPool(settings: HikariConfig, override val failures: StateFlow<ConnectFailure>) : PoolApi {
+    @Suppress("MissingUseCall")
     private val pool = lazy { HikariDataSource(settings) }
 
     override fun borrow(): DriverOutcome<SessionApi> = try {
