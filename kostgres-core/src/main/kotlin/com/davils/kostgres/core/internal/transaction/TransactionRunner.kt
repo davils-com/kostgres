@@ -157,7 +157,10 @@ internal class TransactionRunner(
                 is Outcome.Failure -> Attempt.Failed(outcome.failure, isReplayable = state.isReplayable)
             }
         } finally {
-            withContext(NonCancellable) { released(lease, state, plan.options.isReadOnly) }
+            withContext(NonCancellable) {
+                calls.end()
+                released(lease, state, plan.options.isReadOnly)
+            }
         }
     }
 

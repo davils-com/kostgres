@@ -18,6 +18,7 @@ package com.davils.kostgres.core.internal.transaction
 
 import com.davils.kore.core.outcome.Outcome
 import com.davils.kostgres.core.failure.DatabaseFailure
+import com.davils.kostgres.core.failure.IncompatibleReason
 import com.davils.kostgres.core.failure.Phase
 import com.davils.kostgres.core.internal.driver.DriverOutcome
 import com.davils.kostgres.core.internal.driver.FailureClassifier
@@ -37,17 +38,23 @@ internal class SessionCalls(
     private val classifier: FailureClassifier,
 ) {
     private val serial = Mutex()
+    private var isEnded: Boolean = false
 
-    suspend fun <T> call(phase: Phase, action: (SessionApi) -> DriverOutcome<T>): Outcome<T, DatabaseFailure> {
-        val outcome = serial.withLock {
-            blocking(dispatcher = dispatcher, onCancel = ::interrupted) { action(session) }
+    suspend fun <T> call(phase: Phase, action: (SessionApi) -> DriverOutcome<T>): Outcome<T, DatabaseFailure> =
+        serial.withLock {
+            guarded(phase) { blocking(dispatcher = dispatcher, onCancel = ::interrupted) { action(session) } }
         }
-        return classified(outcome, phase)
+
+    suspend fun <T> settle(phase: Phase, action: (SessionApi) -> DriverOutcome<T>): Outcome<T, DatabaseFailure> =
+        withContext(NonCancellable + dispatcher) { serial.withLock { guarded(phase) { action(session) } } }
+
+    suspend fun end() {
+        withContext(NonCancellable) { serial.withLock { isEnded = true } }
     }
 
-    suspend fun <T> settle(phase: Phase, action: (SessionApi) -> DriverOutcome<T>): Outcome<T, DatabaseFailure> {
-        val outcome = withContext(NonCancellable + dispatcher) { serial.withLock { action(session) } }
-        return classified(outcome, phase)
+    private inline fun <T> guarded(phase: Phase, perform: () -> DriverOutcome<T>): Outcome<T, DatabaseFailure> {
+        if (isEnded) return Outcome.Failure(DatabaseFailure.Incompatible(IncompatibleReason.Ended))
+        return classified(perform(), phase)
     }
 
     private fun <T> classified(outcome: DriverOutcome<T>, phase: Phase): Outcome<T, DatabaseFailure> = when (outcome) {

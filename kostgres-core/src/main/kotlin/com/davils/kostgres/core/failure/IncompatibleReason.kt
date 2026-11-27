@@ -35,4 +35,12 @@ public enum class IncompatibleReason {
      * @since 1.0.0
      */
     StricterIsolation,
+
+    /**
+     * A call reached a transaction that had already ended, such as from a coroutine or a flow that outlived the block
+     * of the transaction. The call never touches the connection, which may already serve another transaction.
+     *
+     * @since 1.0.0
+     */
+    Ended,
 }
