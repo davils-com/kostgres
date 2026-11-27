@@ -22,6 +22,6 @@ import java.sql.Connection
 import java.sql.SQLException
 
 internal object RefusingConnector : ConnectorApi {
-    override fun connect(credentials: Credentials, overrides: Map<String, String>): Connection =
+    override fun connect(credentials: Credentials): Connection =
         throw SQLException("No dedicated connection in a unit test", "08001")
 }

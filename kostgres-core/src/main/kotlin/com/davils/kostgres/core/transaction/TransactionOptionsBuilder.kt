@@ -43,7 +43,8 @@ public class TransactionOptionsBuilder internal constructor(
     /**
      * What the transaction does, such as `billing.charge`: lower-case letters, digits, dots, hyphens and underscores,
      * at most 32 characters; `transaction` by default. It names the span of the transaction and is shown in
-     * `pg_stat_activity` behind the application name.
+     * `pg_stat_activity` behind the application name, unless the two together are longer than the 63 characters
+     * PostgreSQL keeps; then the application name stays as it is.
      *
      * @since 1.0.0
      */

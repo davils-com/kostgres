@@ -149,8 +149,10 @@ public final class com/davils/kostgres/core/ViolationCodes {
 	public final fun getPROFILE_CONFLICT-J_S2PC0 ()Ljava/lang/String;
 	public final fun getTIMEOUT_ORDER-J_S2PC0 ()Ljava/lang/String;
 	public final fun getTLS_DISABLED-J_S2PC0 ()Ljava/lang/String;
+	public final fun getTLS_LEGACY-J_S2PC0 ()Ljava/lang/String;
 	public final fun getTLS_MISMATCH-J_S2PC0 ()Ljava/lang/String;
 	public final fun getTLS_REQUIRED-J_S2PC0 ()Ljava/lang/String;
+	public final fun getTLS_UNVERIFIED-J_S2PC0 ()Ljava/lang/String;
 }
 
 public final class com/davils/kostgres/core/connection/ConnectionBuilder : com/davils/kore/core/dsl/ValidatingBuilder {

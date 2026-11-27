@@ -37,7 +37,6 @@ import com.davils.kostgres.core.internal.statement.NamedSql
 import com.davils.kostgres.core.name.Identifier
 import com.davils.kostgres.core.replica.Position
 import com.davils.kostgres.core.statement.SqlType
-import com.davils.kostgres.testing.pki.TestPki
 import com.davils.krypt.core.SecretText
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
@@ -121,7 +120,7 @@ class ValuesTest : FunSpec({
             val lenientBuilder = DatabaseBuilder()
             lenientBuilder.applicationName = "unit"
             lenientBuilder.endpoint { database = DATABASE }
-            lenientBuilder.tls { context = TestPki.shared.context { isHostnameVerified = false } }
+            lenientBuilder.tls { context = TlsContexts.pinned }
             lenientBuilder.credentials(USER, SecretText.of("p"))
             val lenient = DriverProperties.of(lenientBuilder.build())
             lenient shouldContain (SSL_MODE to "require")

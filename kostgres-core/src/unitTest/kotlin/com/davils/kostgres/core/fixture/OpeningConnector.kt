@@ -21,5 +21,5 @@ import com.davils.kostgres.core.internal.connector.ConnectorApi
 import java.sql.Connection
 
 internal object OpeningConnector : ConnectorApi {
-    override fun connect(credentials: Credentials, overrides: Map<String, String>): Connection = fakeConnection()
+    override fun connect(credentials: Credentials): Connection = fakeConnection()
 }

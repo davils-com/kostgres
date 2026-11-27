@@ -41,6 +41,7 @@ internal object HikariSettings {
         scheduler: PoolScheduler,
     ): HikariConfig {
         val threads = Thread.ofVirtual().name("$THREAD_PREFIX$name-", 0)
+        requireNoConfigurationFile()
         val settings = HikariConfig(Properties())
         settings.scheduledExecutor = scheduler
         settings.threadFactory = threads.factory()

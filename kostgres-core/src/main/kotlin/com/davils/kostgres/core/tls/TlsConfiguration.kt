@@ -21,6 +21,7 @@ import com.davils.kore.core.validation.ValidationScope
 import com.davils.kostgres.core.ViolationCodes
 import com.davils.krypt.tls.TlsContext
 import com.davils.krypt.tls.TlsRole
+import com.davils.krypt.tls.TlsVersion
 
 /**
  * The tls as [TlsBuilder] describes it.
@@ -89,9 +90,20 @@ public class TlsConfiguration internal constructor(builder: TlsBuilder) : Valida
         if (client.configuration.role != TlsRole.Client) {
             fail(::context, "must be a context of the client role", ViolationCodes.TLS_MISMATCH)
         }
+        verified(client)
         val hasPostgresProtocol = APPLICATION_PROTOCOL in client.configuration.applicationProtocols
         if (negotiation == TlsNegotiation.Postgres || hasPostgresProtocol) return
         fail(::negotiation, "needs the application protocol postgresql in the TLS context", ViolationCodes.TLS_MISMATCH)
+    }
+
+    private fun ValidationScope.verified(client: TlsContext) {
+        val settings = client.configuration
+        if (!settings.isHostnameVerified && settings.trust.pins == null) {
+            fail(::context, UNVERIFIED, ViolationCodes.TLS_UNVERIFIED)
+        }
+        if (TlsVersion.Tls12 in settings.versions) {
+            warn(::context, "offers TLS 1.2 next to TLS 1.3", ViolationCodes.TLS_LEGACY)
+        }
     }
 
     override fun toString(): String =
@@ -99,5 +111,6 @@ public class TlsConfiguration internal constructor(builder: TlsBuilder) : Valida
 
     private companion object {
         private const val APPLICATION_PROTOCOL: String = "postgresql"
+        private const val UNVERIFIED: String = "neither verifies the host name of the server nor pins its key"
     }
 }

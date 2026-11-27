@@ -20,5 +20,5 @@ import com.davils.kostgres.core.credentials.Credentials
 import java.sql.Connection
 
 internal interface ConnectorApi {
-    fun connect(credentials: Credentials, overrides: Map<String, String> = emptyMap()): Connection
+    fun connect(credentials: Credentials): Connection
 }

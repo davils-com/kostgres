@@ -17,7 +17,15 @@
 package com.davils.kostgres.core.fixture
 
 import com.davils.kostgres.testing.pki.TestPki
+import com.davils.krypt.primitive.Crypto
 import com.davils.krypt.tls.TlsContext
+import com.davils.krypt.tls.TlsRole
+import com.davils.krypt.tls.tls
+import com.davils.krypt.tls.trust.RevocationMode
+import com.davils.krypt.x509.path.PinSet
+import kotlinx.io.bytestring.ByteString
+
+private const val PIN_LENGTH: Int = 32
 
 internal object TlsContexts {
     val client: TlsContext by lazy { TestPki.shared.context() }
@@ -25,4 +33,16 @@ internal object TlsContexts {
     val direct: TlsContext by lazy { TestPki.shared.context { applicationProtocols = listOf("postgresql") } }
 
     val mutual: TlsContext by lazy { TestPki.shared.context(TestPki.shared.client(USER)) }
+
+    val pinned: TlsContext by lazy {
+        val configuration = tls(TlsRole.Client, Crypto()) {
+            trust {
+                anchors = listOf(TestPki.shared.anchor)
+                revocation = RevocationMode.Off
+                pins = PinSet(setOf(ByteString(ByteArray(PIN_LENGTH))))
+            }
+            isHostnameVerified = false
+        }
+        TlsContext(configuration)
+    }
 }

@@ -62,7 +62,7 @@ class SessionsTest : FunSpec({
             val closed = AtomicBoolean(false)
             val late = proxyOf(Connection::class.java, mapOf("close" to { _ -> closed.set(true) }))
             val connector = object : ConnectorApi {
-                override fun connect(credentials: Credentials, overrides: Map<String, String>): Connection {
+                override fun connect(credentials: Credentials): Connection {
                     caller.get().cancel()
                     return late
                 }

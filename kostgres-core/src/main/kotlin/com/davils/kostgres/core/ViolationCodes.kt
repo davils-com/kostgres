@@ -103,6 +103,21 @@ public object ViolationCodes {
     public val TLS_MISMATCH: ViolationCode = ViolationCode("kostgres.tls-mismatch")
 
     /**
+     * The TLS context neither verifies that the certificate of the server names its host nor pins the key of the
+     * server, so any certificate its trust anchors issued would be accepted for the database.
+     *
+     * @since 1.0.0
+     */
+    public val TLS_UNVERIFIED: ViolationCode = ViolationCode("kostgres.tls-unverified")
+
+    /**
+     * The TLS context offers TLS 1.2 next to TLS 1.3; every supported PostgreSQL speaks TLS 1.3.
+     *
+     * @since 1.0.0
+     */
+    public val TLS_LEGACY: ViolationCode = ViolationCode("kostgres.tls-legacy")
+
+    /**
      * An option contradicts the profile of the database, such as server-side prepared statements behind a pooler in
      * transaction mode.
      *

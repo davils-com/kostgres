@@ -102,6 +102,17 @@ class ConfigurationRulesTest : FunSpec({
     }
 
     context("TLS") {
+        test("refuses a context that neither verifies the host nor pins the key, and warns about TLS 1.2") {
+            val pki = TestPki.shared
+            val unverified = pki.context { isHostnameVerified = false }
+            val pinned = TlsContexts.pinned
+            val legacy = pki.context { isTls12Enabled = true }
+
+            violations(tls = false) { tls { context = unverified } } shouldContain ViolationCodes.TLS_UNVERIFIED.value
+            violations(tls = false) { tls { context = pinned } } shouldBe emptyList()
+            violations(tls = false) { tls { context = legacy } } shouldBe listOf(ViolationCodes.TLS_LEGACY.value)
+        }
+
         test("needs a client context with the protocol its negotiation needs") {
             violations(tls = false) { tls {} } shouldContain ViolationCodes.TLS_REQUIRED.value
             val server = serverContext()

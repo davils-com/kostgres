@@ -21,7 +21,7 @@ import com.davils.kostgres.core.internal.connector.ConnectorApi
 import java.sql.Connection
 
 internal object CrashingConnector : ConnectorApi {
-    override fun connect(credentials: Credentials, overrides: Map<String, String>): Connection = error(
+    override fun connect(credentials: Credentials): Connection = error(
         "the connector crashed",
     )
 }

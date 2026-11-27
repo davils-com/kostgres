@@ -36,7 +36,8 @@ Kostgres guarantees:
 
 - **No connection without TLS 1.3**, unless the application switches TLS off explicitly, and no password over a
   connection without TLS. Trust comes from the krypt `TlsContext` the application hands in; the trust store of the
-  JDK is never read implicitly.
+  JDK is never read implicitly. The context must verify the host name of the server or pin its key, and a context
+  that still offers TLS 1.2 is reported.
 - **Only SCRAM-SHA-256 or a client certificate** authenticates a connection; the driver refuses a server that asks
   for a weaker method.
 - **Nothing is read from the file system.** Kostgres opens every connection itself, with properties it builds
@@ -91,6 +92,9 @@ The following are **not** vulnerabilities in Kostgres:
   pool, its keepalive, lifetime and leak checks, as coroutines on the dispatcher the application hands in, and gives
   HikariCP a factory of virtual threads named `kostgres-<pool>-<n>` for the executors it always builds itself, so no
   platform thread is started on behalf of Kostgres.
+- **HikariCP logs what the driver reports.** HikariCP writes its warnings about connections that failed to open or
+  to validate through SLF4J, with the message of the driver, which may quote the server. Kostgres cannot keep these
+  messages out of the log; route the logger `com.zaxxer.hikari` to a sink that may hold them, or raise its level.
 - **Cancel requests travel without TLS.** PostgreSQL defines the cancel request as a separate connection that
   carries only the process id and the secret key of the session; the driver sends it without TLS. Someone who reads
   the network can therefore cancel a running statement, but neither read nor change data.

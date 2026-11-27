@@ -12,11 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **`kostgres-core`, the database.** A sealed connection path that builds every driver property itself and never goes
-  through `DriverManager`, so nothing is read from the file system; TLS 1.3 through a krypt `TlsContext` with
-  rotation at runtime; password, token and client certificate credentials with renewal; HikariCP pools on the
-  dispatcher of the caller with one admission budget and a borrow that fails fast on a refused connect; a handshake
-  that refuses old servers, foreign encodings, backslash escapes in string literals, roles under tenancy that are or
-  may become privileged and read-only primaries; host failover.
+  through `DriverManager`, so nothing is read from the file system; TLS 1.3 through a krypt `TlsContext` that
+  verifies the host or pins its key, with rotation at runtime; password, token and client certificate credentials
+  with renewal; HikariCP pools on the dispatcher of the caller with one admission budget and a borrow that fails fast
+  on a refused connect; a handshake that refuses old servers, foreign encodings, backslash escapes in string
+  literals, roles under tenancy that are or may become privileged and read-only primaries; host failover.
 - **Transactions as values.** `transaction`, `read` and `committed` return an `Outcome` with a classified
   `DatabaseFailure`; retries with kontinuity only where the server rolled back, never after an uncertain commit or a
   consumed input; joined transactions, savepoints, deadlines, timeouts and `application_name` labels.

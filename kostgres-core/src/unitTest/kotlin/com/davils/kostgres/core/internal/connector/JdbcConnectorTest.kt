@@ -60,8 +60,8 @@ private fun connector(tls: TlsContext? = TlsContexts.client, hasClientIdentity: 
         status = HostStatus(recheck = 10.seconds, timeSource = TestTimeSource()),
     )
 
-private fun sealedOf(login: Map<String, String> = emptyMap(), overrides: Map<String, String> = emptyMap()): Properties =
-    connector().sealedOf(host = address.hosts.first(), login = login, overrides = overrides)
+private fun sealedOf(login: Map<String, String> = emptyMap()): Properties =
+    connector().sealedOf(host = address.hosts.first(), login = login)
 
 private fun namesOf(properties: Properties): List<String> {
     val names = properties.propertyNames().toList()
@@ -100,14 +100,11 @@ class JdbcConnectorTest : FunSpec({
             sealed.getProperty(SealedSocketFactory.CONTEXT_PROPERTY) shouldBe null
         }
 
-        test("let the login win over overrides and overrides over the configuration") {
-            val sealed = sealedOf(
-                login = mapOf(USER to "login"),
-                overrides = mapOf(USER to "override", SSL_MODE to "x"),
-            )
+        test("let the login win over the configuration and keep the TLS mode of the configuration") {
+            val sealed = sealedOf(login = mapOf(USER to "login"))
 
             sealed.getProperty(USER) shouldBe "login"
-            sealed.getProperty(SSL_MODE) shouldBe "x"
+            sealed.getProperty(SSL_MODE) shouldBe "verify-full"
         }
     }
 

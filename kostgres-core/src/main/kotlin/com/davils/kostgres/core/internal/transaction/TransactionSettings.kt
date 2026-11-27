@@ -26,8 +26,12 @@ internal object TransactionSettings {
     const val IDLE_TIMEOUT: String = "idle_in_transaction_session_timeout"
     const val TRANSACTION_TIMEOUT: String = "transaction_timeout"
     const val APPLICATION_NAME: String = "application_name"
+    private const val LONGEST: Long = Int.MAX_VALUE.toLong()
 
-    fun of(limit: Duration): String = limit.inWholeMilliseconds.coerceAtLeast(1).toString()
+    fun of(limit: Duration): String {
+        val milliseconds = limit.inWholeMilliseconds.coerceIn(minimumValue = 1, maximumValue = LONGEST)
+        return milliseconds.toString()
+    }
 
     fun limits(options: TransactionOptions, applicationName: String): Limited {
         val remaining = options.deadline?.remaining ?: Duration.INFINITE

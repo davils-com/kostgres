@@ -32,7 +32,6 @@ internal class SealedDataSource(
     private val connector: ConnectorApi,
     private val credentials: CredentialsCache,
     private val observed: Observed,
-    private val overrides: Map<String, String> = emptyMap(),
 ) : DataSource {
     private val reported = MutableStateFlow(ConnectFailure.NONE)
     private var writer: PrintWriter? = null
@@ -45,7 +44,7 @@ internal class SealedDataSource(
         val mark = observed.timeSource.markNow()
         try {
             val current = credentials.usable ?: throw SQLException(NO_CREDENTIALS, UNABLE_TO_CONNECT)
-            val connection = connector.connect(current, overrides)
+            val connection = connector.connect(current)
             observed.observer.opened(observed.node, mark.elapsedNow(), observed.version().orEmpty())
             return connection
         } catch (failed: SQLException) {

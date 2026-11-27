@@ -40,12 +40,12 @@ internal class JdbcConnector(
     private val status: HostStatus,
 ) : ConnectorApi {
     @Suppress("MissingUseCall")
-    override fun connect(credentials: Credentials, overrides: Map<String, String>): Connection {
+    override fun connect(credentials: Credentials): Connection {
         val login = loginOf(credentials)
         val failures = mutableListOf<SQLException>()
         val hosts = status.ordered(address.hosts)
         val connection = hosts.firstNotNullOfOrNull { host ->
-            val sealed = sealedOf(host = host, login = login, overrides = overrides)
+            val sealed = sealedOf(host = host, login = login)
             opened(host = host, sealed = sealed, failures = failures)
         }
         return connection ?: throw decisive(failures)
@@ -76,11 +76,10 @@ internal class JdbcConnector(
         return DriverProperties.authenticated(user = credentials.user, password = revealed, requirement = requirement)
     }
 
-    fun sealedOf(host: HostSpec, login: Map<String, String>, overrides: Map<String, String>): Properties {
+    fun sealedOf(host: HostSpec, login: Map<String, String>): Properties {
         val sealed = Properties()
         address.propertiesOf(host).forEach { (name, value) -> sealed.setProperty(name, value) }
         properties.forEach { (name, value) -> sealed.setProperty(name, value) }
-        overrides.forEach { (name, value) -> sealed.setProperty(name, value) }
         login.forEach { (name, value) -> sealed.setProperty(name, value) }
         tls?.let { context -> sealed[SealedSocketFactory.CONTEXT_PROPERTY] = context }
         return sealed
