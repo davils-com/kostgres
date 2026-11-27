@@ -29,6 +29,8 @@ import com.davils.kostgres.core.internal.driver.FailureClassifier
 import com.davils.kostgres.core.internal.driver.JdbcFailures
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.sql.Connection
 import java.sql.SQLException
@@ -68,6 +70,7 @@ public class Sessions internal constructor(
             val opened = withContext(NonCancellable + dispatcher) {
                 contained { connector.connect(login) }.onSuccess { connection -> late = connection }
             }
+            currentCoroutineContext().ensureActive()
             isHanded = true
             return opened.fold(onSuccess = { connection -> Outcome.Success(connection) }, onFailure = ::unopened)
         } finally {
