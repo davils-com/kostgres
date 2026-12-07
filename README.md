@@ -19,7 +19,7 @@ could already have happened. It is published under the [Apache License 2.0](LICE
 | `kostgres-notification` | `com.davils:kostgres-notification` | `NOTIFY` inside a transaction and `LISTEN` as a flow with lag signalling |
 | `kostgres-outbox` | `com.davils:kostgres-outbox` | A transactional outbox with competing relays, dead letters and an inbox for processing a message once |
 | `kostgres-shutdown` | `com.davils:kostgres-shutdown` | The database, relays and notifiers in the orderly shutdown of [Knot](https://github.com/davils-com/knot) |
-| `kostgres-kheck` | `com.davils:kostgres-kheck` | The events of a database as structured logs of [kheck](https://github.com/davils-com/kheck) |
+| `kostgres-kheck` | `com.davils:kostgres-kheck` | The events of a database as structured logs through `kore-kheck`, the logging API of [Kore](https://github.com/davils-com/kore) that [kheck](https://github.com/davils-com/kheck) implements |
 | `kostgres-environment` | `com.davils:kostgres-environment` | A database described from the `PG*` variables of libpq through the environment of Knot |
 | `kostgres-testing` | `com.davils:kostgres-testing` | Scripted transactions without a server and an in-memory certificate authority for tests |
 | `kostgres-bom` | `com.davils:kostgres-bom` | The bill of materials of every module |

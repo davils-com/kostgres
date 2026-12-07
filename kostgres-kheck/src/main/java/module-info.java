@@ -15,13 +15,13 @@
  */
 
 /**
- * Kostgres in the logs of kheck: the events of a database as structured log records, at the levels an operator acts
- * on.
+ * Kostgres in the logs of kore-kheck: the events of a database as structured log records, at the levels an operator
+ * acts on.
  */
 @SuppressWarnings({"module", "requires-automatic", "requires-transitive-automatic"})
 module com.davils.kostgres.kheck {
     requires transitive com.davils.kostgres.core;
-    requires transitive com.davils.kheck.api;
+    requires transitive com.davils.kore.kheck;
 
     exports com.davils.kostgres.kheck;
 }

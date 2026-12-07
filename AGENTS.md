@@ -19,7 +19,7 @@ infrastructure, with security and correctness first.
 | `kostgres-notification` | `com.davils:kostgres-notification` | `NOTIFY` inside a transaction and `LISTEN` as a flow with lag signalling |
 | `kostgres-outbox` | `com.davils:kostgres-outbox` | Optional transactional outbox with a relay and an inbox for idempotent processing |
 | `kostgres-shutdown` | `com.davils:kostgres-shutdown` | Optional binding of the database, the notifier and the relay to the coordinated shutdown of Knot |
-| `kostgres-kheck` | `com.davils:kostgres-kheck` | Optional logging of the events of Kostgres through kheck |
+| `kostgres-kheck` | `com.davils:kostgres-kheck` | Optional logging of the events of Kostgres through `kore-kheck`, the logging API of Kore that kheck implements |
 | `kostgres-environment` | `com.davils:kostgres-environment` | Optional configuration of a database from the `PG*` variables through the environment of Knot |
 | `kostgres-testing` | `com.davils:kostgres-testing` | Test support for code built on Kostgres: an in-memory certificate authority for TLS and mTLS, transactions without a server, scripted failures and recorded statements; never on a production class path |
 | `kostgres-fixture` | - | The one integration harness of this repository: PostgreSQL, TLS and streaming replication through Testcontainers, with certificates issued in memory; never published |
@@ -30,8 +30,9 @@ infrastructure, with security and correctness first.
 `kontinuity-bulkhead`, `konnect-core`, `konnect-internet-protocol`, `kollect-core`, `konfetti-core`,
 `kotlinx-coroutines-core` and `kotlinx-io-core`, and keeps the PostgreSQL JDBC driver and HikariCP to itself. Every
 other module builds on `kostgres-core`; `kostgres-exposed` adds Exposed and `kostgres-migration` keeps Flyway to itself.
-Knot is reached only through the optional `kostgres-shutdown` and `kostgres-environment`, kheck only through
-`kostgres-kheck`. The code is ported from the PostgreSQL adapter of an internal Davils project and hardened on the way.
+Knot is reached only through the optional `kostgres-shutdown` and `kostgres-environment`, the logging API
+`kore-kheck` only through `kostgres-kheck`, which never depends on `kheck-core` or `kheck-testing`. The code is
+ported from the PostgreSQL adapter of an internal Davils project and hardened on the way.
 
 The root package of a module is `com.davils.kostgres.<module without kostgres- and without hyphens>`, such as
 `com.davils.kostgres.core` or `com.davils.kostgres.notification`. Its Java module, declared in

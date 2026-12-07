@@ -16,16 +16,16 @@
 
 package com.davils.kostgres.kheck
 
-import com.davils.kheck.api.LoggerName
-import com.davils.kheck.api.record.LogValue
-import com.davils.kheck.testing.RecordingLogger
 import com.davils.konfetti.core.consume.Consumption
 import com.davils.konfetti.testing.testEventBus
+import com.davils.kore.kheck.LoggerName
+import com.davils.kore.kheck.record.LogValue
 import com.davils.kostgres.core.failure.DatabaseFailure
 import com.davils.kostgres.core.failure.Phase
 import com.davils.kostgres.core.failure.SqlState
 import com.davils.kostgres.core.failure.UnsupportedReason
 import com.davils.kostgres.core.telemetry.DatabaseEvent
+import com.davils.kostgres.kheck.fixture.RecordingLogger
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf

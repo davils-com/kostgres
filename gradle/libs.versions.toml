@@ -11,7 +11,6 @@ kontinuity = "2.0.0"
 konnect = "1.2.1"
 knot = "3.0.0"
 krypt = "1.2.1"
-kheck = "1.0.3"
 postgresql = "42.7.15"
 hikari = "7.1.0"
 exposed = "1.6.1"
@@ -33,6 +32,7 @@ kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.
 
 # kore
 kore-core = { module = "com.davils:kore-core", version.ref = "kore" }
+kore-kheck = { module = "com.davils:kore-kheck", version.ref = "kore" }
 #noinspection UnusedVersionCatalogEntry
 kore-testing = { module = "com.davils:kore-testing", version.ref = "kore" }
 
@@ -64,10 +64,6 @@ krypt-tls = { module = "com.davils:krypt-tls", version.ref = "krypt" }
 krypt-x509 = { module = "com.davils:krypt-x509", version.ref = "krypt" }
 krypt-authority = { module = "com.davils:krypt-authority", version.ref = "krypt" }
 krypt-keystore = { module = "com.davils:krypt-keystore", version.ref = "krypt" }
-
-# kheck
-kheck-api = { module = "com.davils:kheck-api", version.ref = "kheck" }
-kheck-testing = { module = "com.davils:kheck-testing", version.ref = "kheck" }
 
 # postgresql
 postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }

@@ -16,15 +16,15 @@
 
 package com.davils.kostgres.kheck
 
-import com.davils.kheck.api.LogLevel
-import com.davils.kheck.api.Logger
-import com.davils.kheck.api.debug
-import com.davils.kheck.api.info
-import com.davils.kheck.api.log
-import com.davils.kheck.api.record.LogEventBuilder
-import com.davils.kheck.api.warn
 import com.davils.konfetti.core.EventBus
 import com.davils.konfetti.core.consume.Consumption
+import com.davils.kore.kheck.LogLevel
+import com.davils.kore.kheck.Logger
+import com.davils.kore.kheck.debug
+import com.davils.kore.kheck.info
+import com.davils.kore.kheck.log
+import com.davils.kore.kheck.record.LogEventBuilder
+import com.davils.kore.kheck.warn
 import com.davils.kostgres.core.failure.DatabaseFailure
 import com.davils.kostgres.core.failure.FailureClass
 import com.davils.kostgres.core.telemetry.DatabaseEvent

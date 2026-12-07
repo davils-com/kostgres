@@ -28,10 +28,9 @@ kreate {
 
 dependencies {
     api(project(":kostgres-core"))
-    api(libs.kheck.api)
+    api(libs.kore.kheck)
 }
 
 configurations.matching { configuration -> configuration.name == "unitTestImplementation" }.configureEach {
-    dependencies.add(project.dependencies.create(libs.kheck.testing.get()))
     dependencies.add(project.dependencies.create(libs.konfetti.testing.get()))
 }
