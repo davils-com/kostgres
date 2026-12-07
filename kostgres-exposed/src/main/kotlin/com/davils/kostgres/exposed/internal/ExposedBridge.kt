@@ -44,7 +44,9 @@ internal class ExposedBridge(configuration: ExposedConfiguration) {
     @Suppress("MissingUseCall")
     fun <T> run(connection: Connection, block: JdbcTransaction.() -> T): T {
         val binding = ScopedValue.where(current, BorrowedConnection(connection))
-        val attempt = binding.call<Attempt<T>, SQLException> { inTopLevelTransaction(database) { attempted(block) } }
+        val attempt: Attempt<T> = binding.call<Attempt<T>, SQLException> {
+            inTopLevelTransaction(database) { attempted(block) }
+        }
         return when (attempt) {
             is Attempt.Completed -> attempt.value
             is Attempt.Refused -> throw attempt.failure
