@@ -104,7 +104,7 @@ not analyse them.
   problem of a configuration is reported at once.
 - **Expected failures are values.** Every call that reaches the server returns an `Outcome` of Kore with a
   `DatabaseFailure`; exceptions are left to programming errors and to failures of the code a caller hands in.
-- **Foreign code is contained.** Every call into the driver, the pool, Exposed and Flyway runs inside `contained` or
+- **Foreign code is contained.** Every call into the driver, the pool, Exposed and Flyway runs inside `isolated` or
   `attempted` of Kore or calls `rethrowIfFatal()` first in its `catch`.
 - **Nothing global.** No mutable singletons, no static configuration, no threads or timers of the library's own: every
   coroutine runs in the scope and on the dispatcher the caller hands in. The TLS context of a connection travels in
