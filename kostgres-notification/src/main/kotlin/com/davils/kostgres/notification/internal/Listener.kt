@@ -24,7 +24,7 @@ import com.davils.kontinuity.core.backoff.exponential
 import com.davils.kontinuity.core.backoff.jittered
 import com.davils.kontinuity.core.telemetry.SecureEntropy
 import com.davils.kore.core.annotation.DavilsInternal
-import com.davils.kore.core.failure.contained
+import com.davils.kore.core.failure.isolated
 import com.davils.kore.core.outcome.Outcome
 import com.davils.kostgres.core.Database
 import com.davils.kostgres.core.name.Identifier
@@ -100,7 +100,7 @@ internal class Listener(
         val commands = listens + removed.map { channel -> UNLISTEN + channel.quoted }
         if (commands.isEmpty()) return true
         val sent = withContext(database.dispatcher) {
-            contained { connection.createStatement().use { statement -> commands.forEach(statement::execute) } }
+            isolated { connection.createStatement().use { statement -> commands.forEach(statement::execute) } }
         }
         return sent.isSuccess
     }
@@ -114,7 +114,7 @@ internal class Listener(
 
     private suspend fun polled(listener: PGConnection): Boolean {
         val milliseconds = configuration.pollInterval.inWholeMilliseconds.toInt()
-        val arrived = withContext(database.dispatcher) { contained { listener.getNotifications(milliseconds) } }
+        val arrived = withContext(database.dispatcher) { isolated { listener.getNotifications(milliseconds) } }
         val notifications = arrived.getOrNull() ?: return false
         messagesOf(notifications, wakeup).forEach(::dispatched)
         return true

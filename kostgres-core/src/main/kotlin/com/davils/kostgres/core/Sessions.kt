@@ -17,7 +17,7 @@
 package com.davils.kostgres.core
 
 import com.davils.kore.core.annotation.DavilsInternal
-import com.davils.kore.core.failure.contained
+import com.davils.kore.core.failure.isolated
 import com.davils.kore.core.failure.rethrowIfFatal
 import com.davils.kore.core.outcome.Outcome
 import com.davils.kostgres.core.credentials.Credentials
@@ -68,13 +68,13 @@ public class Sessions internal constructor(
         var isHanded = false
         try {
             val opened = withContext(NonCancellable + dispatcher) {
-                contained { connector.connect(login) }.onSuccess { connection -> late = connection }
+                isolated { connector.connect(login) }.onSuccess { connection -> late = connection }
             }
             currentCoroutineContext().ensureActive()
             isHanded = true
             return opened.fold(onSuccess = { connection -> Outcome.Success(connection) }, onFailure = ::unopened)
         } finally {
-            if (!isHanded) late?.let { connection -> contained { connection.close() } }
+            if (!isHanded) late?.let { connection -> isolated { connection.close() } }
         }
     }
 

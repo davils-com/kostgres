@@ -16,7 +16,7 @@
 
 package com.davils.kostgres.core.internal.pool
 
-import com.davils.kore.core.failure.contained
+import com.davils.kore.core.failure.isolated
 import com.davils.kostgres.core.internal.connector.ConnectFailure
 import com.davils.kostgres.core.internal.driver.DriverFailure
 import com.davils.kostgres.core.internal.driver.DriverOutcome
@@ -33,7 +33,7 @@ internal class JdbcPool(settings: HikariConfig, override val failures: StateFlow
     private val pool = lazy { HikariDataSource(settings) }
 
     override fun borrow(): DriverOutcome<SessionApi> {
-        val borrowed = contained {
+        val borrowed = isolated {
             val source = pool.value
             JdbcSession(connection = source.connection, evict = source::evictConnection)
         }

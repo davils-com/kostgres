@@ -16,7 +16,7 @@
 
 package com.davils.kostgres.core.internal.transaction
 
-import com.davils.kore.core.failure.contained
+import com.davils.kore.core.failure.isolated
 import com.davils.kostgres.core.internal.session.SessionApi
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -31,9 +31,9 @@ internal class CancelEscalation(
 ) {
     fun interrupt(session: SessionApi) {
         scope.launch(dispatcher) {
-            contained { session.cancel() }
+            isolated { session.cancel() }
             delay(grace)
-            contained { session.abort() }
+            isolated { session.abort() }
         }
     }
 }

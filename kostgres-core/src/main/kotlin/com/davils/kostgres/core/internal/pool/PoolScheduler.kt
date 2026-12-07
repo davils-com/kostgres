@@ -19,7 +19,7 @@
 
 package com.davils.kostgres.core.internal.pool
 
-import com.davils.kore.core.failure.contained
+import com.davils.kore.core.failure.isolated
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -107,7 +107,7 @@ internal class PoolScheduler(
 
     private suspend fun <V> repeated(task: ScheduledTask<V>, period: Duration?, work: () -> V) {
         do {
-            val result = contained(work)
+            val result = isolated(work)
             result.onFailure(task::failed)
             if (period == null) result.onSuccess(task::completed)
             val isRepeated = period != null && result.isSuccess && !task.isCancelled
