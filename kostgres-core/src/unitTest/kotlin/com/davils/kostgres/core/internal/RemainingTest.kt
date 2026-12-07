@@ -75,6 +75,42 @@ private const val LONG_APPLICATION: Int = 40
 private const val PASSWORD: String = "ignored"
 private const val LONGEST_OPERATION: Int = 32
 
+private suspend fun checkSealedDataSource() {
+    val observer = RecordingObserver()
+    val credentials = CredentialsCache(
+        provider = CredentialsProvider.of(USER, SecretText.of("p")),
+        refreshAhead = 1.seconds,
+        clock = Clock.System,
+        onRotated = {},
+    )
+    var version: String? = null
+    val source = SealedDataSource(
+        connector = OpeningConnector,
+        credentials = credentials,
+        observed = Observed(
+            node = "primary",
+            observer = observer,
+            timeSource = TimeSource.Monotonic,
+        ) { version },
+    )
+    shouldThrow<SQLException> { source.connection }
+    source.failures.value.sequence shouldBe 1
+    credentials.current()
+    source.connection
+    version = "18.1"
+    @Suppress("UnnamedParameterUse")
+    source.getConnection(USER, PASSWORD)
+    observer.versions shouldContainExactly listOf("", "18.1")
+    source.unwrap(DataSource::class.java) shouldBe source
+    shouldThrow<SQLException> { source.unwrap(String::class.java) }
+    source.isWrapperFor(DataSource::class.java) shouldBe true
+    source.isWrapperFor(String::class.java) shouldBe false
+    val writer = PrintWriter(StringWriter())
+    source.logWriter = writer
+    source.logWriter shouldBe writer
+    shouldThrow<SQLFeatureNotSupportedException> { source.parentLogger }
+}
+
 class RemainingTest : FunSpec({
     context("the retry policy") {
         test("blames the server only for faults of the server") {
@@ -88,39 +124,7 @@ class RemainingTest : FunSpec({
 
     context("the sealed data source") {
         test("needs usable credentials, reports the version it opened and wraps only itself") {
-            val observer = RecordingObserver()
-            val credentials = CredentialsCache(
-                provider = CredentialsProvider.of(USER, SecretText.of("p")),
-                refreshAhead = 1.seconds,
-                clock = Clock.System,
-                onRotated = {},
-            )
-            var version: String? = null
-            val source = SealedDataSource(
-                connector = OpeningConnector,
-                credentials = credentials,
-                observed = Observed(
-                    node = "primary",
-                    observer = observer,
-                    timeSource = TimeSource.Monotonic,
-                ) { version },
-            )
-            shouldThrow<SQLException> { source.connection }
-            source.failures.value.sequence shouldBe 1
-            credentials.current()
-            source.connection
-            version = "18.1"
-            @Suppress("UnnamedParameterUse")
-            source.getConnection(USER, PASSWORD)
-            observer.versions shouldContainExactly listOf("", "18.1")
-            source.unwrap(DataSource::class.java) shouldBe source
-            shouldThrow<SQLException> { source.unwrap(String::class.java) }
-            source.isWrapperFor(DataSource::class.java) shouldBe true
-            source.isWrapperFor(String::class.java) shouldBe false
-            val writer = PrintWriter(StringWriter())
-            source.logWriter = writer
-            source.logWriter shouldBe writer
-            shouldThrow<SQLFeatureNotSupportedException> { source.parentLogger }
+            checkSealedDataSource()
         }
     }
 

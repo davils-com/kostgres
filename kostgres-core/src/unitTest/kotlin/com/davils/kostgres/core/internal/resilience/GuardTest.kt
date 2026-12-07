@@ -54,39 +54,46 @@ private fun TestScope.guardOf(configure: ResilienceBuilder.() -> Unit): Guard {
     return Guard(configuration.resilience, "orders", environment)
 }
 
+private suspend fun Guard.runUntilSucceeded(): Outcome<Int, DatabaseFailure> {
+    var calls = 0
+    return run(isRetried = true) {
+        calls++
+        attemptOf(calls)
+    }
+}
+
+private suspend fun Guard.callsWithoutRetry(): Int {
+    var calls = 0
+    run(isRetried = false) {
+        calls++
+        broken
+    } shouldBe Outcome.Failure(broken.failure)
+    run(isRetried = true) {
+        calls++
+        Attempt.Failed(broken.failure, isReplayable = false)
+    }
+    return calls
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class GuardTest : FunSpec({
     context("the retry of a transaction") {
         test("tries a failure the server rolled back again until it succeeds") {
             runTest {
-                var calls = 0
                 val guard = guardOf {
                     attempts = ATTEMPTS
                     backoff = fixed(1.milliseconds)
                 }
-                val outcome = guard.run(isRetried = true) {
-                    calls++
-                    attemptOf(calls)
-                }
 
-                outcome shouldBe Outcome.Success(ATTEMPTS)
+                guard.runUntilSucceeded() shouldBe Outcome.Success(ATTEMPTS)
             }
         }
 
         test("tries only once when the call is not retried or its input cannot be replayed") {
             runTest {
-                var calls = 0
                 val guard = guardOf { attempts = ATTEMPTS }
-                guard.run(isRetried = false) {
-                    calls++
-                    broken
-                } shouldBe Outcome.Failure(broken.failure)
-                guard.run(isRetried = true) {
-                    calls++
-                    Attempt.Failed(broken.failure, isReplayable = false)
-                }
 
-                calls shouldBe 2
+                guard.callsWithoutRetry() shouldBe 2
             }
         }
     }

@@ -21,6 +21,7 @@ import com.davils.konnect.core.port.Port
 import com.davils.kore.core.outcome.Outcome
 import com.davils.kore.core.outcome.getOrNull
 import com.davils.kostgres.core.Database
+import com.davils.kostgres.core.failure.DatabaseFailure
 import com.davils.kostgres.core.statement.SqlType
 import com.davils.kostgres.core.statement.statement
 import com.davils.kostgres.fixture.database.TestDatabases
@@ -49,6 +50,20 @@ private suspend fun awaitServing(database: Database, isServing: Boolean) {
     withTimeout(SETTLED) {
         while (database.isOnStandby(ReadPreference.ReplicaPreferred) != isServing) delay(POLL)
     }
+}
+
+private suspend fun Database.isPrimary(): Outcome<Boolean?, DatabaseFailure> {
+    val promoted = statement("select not pg_is_in_recovery() as primary")
+    return transaction { single(promoted) { row -> row["primary", SqlType.Bool] }.bind() }
+}
+
+private suspend fun awaitPromotion(database: Database): Outcome<Boolean?, DatabaseFailure> = withTimeout(SETTLED) {
+    var outcome = database.isPrimary()
+    while (outcome !is Outcome.Success) {
+        delay(POLL)
+        outcome = database.isPrimary()
+    }
+    outcome
 }
 
 class ReplicaIntegrationTest : FunSpec({
@@ -102,16 +117,7 @@ class ReplicaIntegrationTest : FunSpec({
             database.connect().getOrNull() shouldNotBe null
             replication.promote()
             replication.primary.stop()
-            val promoted = statement("select not pg_is_in_recovery() as primary")
-            val written = withTimeout(SETTLED) {
-                var outcome = database.transaction { single(promoted) { row -> row["primary", SqlType.Bool] }.bind() }
-                while (outcome !is Outcome.Success) {
-                    delay(POLL)
-                    outcome = database.transaction { single(promoted) { row -> row["primary", SqlType.Bool] }.bind() }
-                }
-                outcome
-            }
-            written shouldBe Outcome.Success(true)
+            awaitPromotion(database) shouldBe Outcome.Success(true)
         } finally {
             database.close()
         }

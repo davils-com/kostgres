@@ -18,6 +18,7 @@ package com.davils.kostgres.core.transaction
 
 import com.davils.kore.core.outcome.Outcome
 import com.davils.kore.core.outcome.getOrNull
+import com.davils.kostgres.core.Database
 import com.davils.kostgres.core.copy.CopyFormat
 import com.davils.kostgres.core.copy.CopyStatement
 import com.davils.kostgres.core.failure.Condition
@@ -64,6 +65,16 @@ private const val CREATE_VALUES: String = "create table typed (t text, i integer
     "ua uuid[])"
 private const val INSERT_VALUES: String = "insert into typed values (:t, :i, :l, :f, :n, :b, :y, :u, :z, :d, :s, " +
     ":j, :ta, :la, :ua)"
+
+private suspend fun Database.attemptsUntilSerialized(): Outcome<Int, DatabaseFailure> {
+    var attempts = 0
+    return transaction {
+        attempts++
+        val isFirst = attempts == 1
+        if (isFirst) execute(statement(SERIALIZATION_FAILURE)).bind()
+        attempts
+    }
+}
 
 class TransactionFeaturesIntegrationTest : FunSpec({
     val server = Servers.secured
@@ -199,14 +210,7 @@ class TransactionFeaturesIntegrationTest : FunSpec({
         val name = server.createDatabase()
         val database = TestDatabases.secured(this, server, name)
         try {
-            var attempts = 0
-            val retried = database.transaction {
-                attempts++
-                val isFirst = attempts == 1
-                if (isFirst) execute(statement(SERIALIZATION_FAILURE)).bind()
-                attempts
-            }
-            retried shouldBe Outcome.Success(2)
+            database.attemptsUntilSerialized() shouldBe Outcome.Success(2)
         } finally {
             database.close()
             server.dropDatabase(name)

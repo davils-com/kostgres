@@ -91,6 +91,19 @@ private suspend fun Database.tracked(): Position? {
     return committed.value().position
 }
 
+private suspend fun joinedWithTimeouts(database: Database): Outcome<Int, DatabaseFailure>? {
+    var joined: Outcome<Int, DatabaseFailure>? = null
+    database.transaction(options = { isRetried = false }) {
+        joined = database.transaction(
+            options = {
+                statementTimeout = Duration.parse("1s")
+                lockTimeout = Duration.parse("500ms")
+            },
+        ) { 1 }
+    }
+    return joined
+}
+
 class TransactionRunnerTest : FunSpec({
     context("a transaction that cannot start") {
         test("fails on an expired deadline, a missing tenant and a missing replica") {
@@ -262,16 +275,7 @@ class TransactionRunnerTest : FunSpec({
             }
             val unsettled = sessionWith { settings = BROKEN }
             scripted(this, primary = poolOf(unsettled)) { database ->
-                var joined: Outcome<Int, DatabaseFailure>? = null
-                database.transaction(options = { isRetried = false }) {
-                    joined = database.transaction(
-                        options = {
-                            statementTimeout = Duration.parse("1s")
-                            lockTimeout = Duration.parse("500ms")
-                        },
-                    ) { 1 }
-                }
-                joined.shouldBeInstanceOf<Outcome.Failure<DatabaseFailure>>()
+                joinedWithTimeouts(database).shouldBeInstanceOf<Outcome.Failure<DatabaseFailure>>()
             }
         }
     }

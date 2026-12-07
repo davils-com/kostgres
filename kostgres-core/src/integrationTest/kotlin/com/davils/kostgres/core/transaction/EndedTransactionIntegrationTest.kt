@@ -17,6 +17,7 @@
 package com.davils.kostgres.core.transaction
 
 import com.davils.kore.core.outcome.Outcome
+import com.davils.kostgres.core.Database
 import com.davils.kostgres.core.failure.DatabaseFailure
 import com.davils.kostgres.core.failure.IncompatibleReason
 import com.davils.kostgres.core.statement.statement
@@ -25,6 +26,12 @@ import com.davils.kostgres.fixture.server.Servers
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 
+private suspend fun Database.escapedTransaction(): Transaction {
+    var escaped: Transaction? = null
+    read { escaped = this } shouldBe Outcome.Success(Unit)
+    return checkNotNull(escaped)
+}
+
 class EndedTransactionIntegrationTest : FunSpec({
     val server = Servers.secured
 
@@ -32,9 +39,7 @@ class EndedTransactionIntegrationTest : FunSpec({
         val name = server.createDatabase()
         val database = TestDatabases.secured(this, server, name)
         try {
-            var escaped: Transaction? = null
-            database.read { escaped = this } shouldBe Outcome.Success(Unit)
-            val late = checkNotNull(escaped).execute(statement("select 1"))
+            val late = database.escapedTransaction().execute(statement("select 1"))
 
             late shouldBe Outcome.Failure(DatabaseFailure.Incompatible(IncompatibleReason.Ended))
         } finally {
