@@ -22,8 +22,8 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
-import kotlin.concurrent.atomics.decrementAndFetch
-import kotlin.concurrent.atomics.incrementAndFetch
+import kotlin.concurrent.atomics.minusAssign
+import kotlin.concurrent.atomics.plusAssign
 import kotlin.time.Duration
 
 internal class Admission(size: Int) {
@@ -33,7 +33,7 @@ internal class Admission(size: Int) {
     val waiting: Int get() = pending.load()
 
     suspend fun enter(timeout: Duration): Boolean {
-        pending.incrementAndFetch()
+        pending += 1
         var isEntered = false
         var isAnswered = false
         try {
@@ -44,7 +44,7 @@ internal class Admission(size: Int) {
             isAnswered = true
             return isEntered
         } finally {
-            pending.decrementAndFetch()
+            pending -= 1
             if (isEntered && !isAnswered) permits.release()
         }
     }

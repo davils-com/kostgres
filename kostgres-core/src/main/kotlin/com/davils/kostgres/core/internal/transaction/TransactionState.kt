@@ -28,6 +28,7 @@ import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
+import kotlin.concurrent.atomics.update
 
 internal class TransactionState {
     private val first = AtomicReference<DatabaseFailure?>(null)
@@ -45,7 +46,7 @@ internal class TransactionState {
     val isReplayable: Boolean get() = !consumed.load()
 
     fun fail(failure: DatabaseFailure) {
-        first.compareAndSet(expectedValue = null, newValue = failure)
+        first.update { recorded -> recorded ?: failure }
         if (endsSession(failure)) poison()
     }
 

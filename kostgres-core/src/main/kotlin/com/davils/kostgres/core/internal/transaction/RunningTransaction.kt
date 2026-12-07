@@ -49,8 +49,8 @@ import kotlinx.io.RawSource
 import java.sql.Connection
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
-import kotlin.concurrent.atomics.decrementAndFetch
 import kotlin.concurrent.atomics.incrementAndFetch
+import kotlin.concurrent.atomics.minusAssign
 import kotlin.time.Duration
 
 @OptIn(ExperimentalAtomicApi::class)
@@ -130,7 +130,7 @@ internal class RunningTransaction(
 
     override suspend fun <T> savepoint(block: suspend Transaction.() -> T): Outcome<T, DatabaseFailure> {
         if (depth.incrementAndFetch() > Limits.MAX_SAVEPOINT_DEPTH) {
-            depth.decrementAndFetch()
+            depth -= 1
             return recorded(Outcome.Failure(DatabaseFailure.Unsupported(UnsupportedReason.SavepointDepth)))
         }
         try {
@@ -140,7 +140,7 @@ internal class RunningTransaction(
                 is Outcome.Failure -> opened
             }
         } finally {
-            depth.decrementAndFetch()
+            depth -= 1
         }
     }
 

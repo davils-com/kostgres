@@ -24,7 +24,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
-import kotlin.concurrent.atomics.incrementAndFetch
+import kotlin.concurrent.atomics.minusAssign
+import kotlin.concurrent.atomics.plusAssign
 
 internal class Sink(val channels: Set<Identifier>, capacity: Int) {
     private val missed = AtomicLong(0)
@@ -35,14 +36,14 @@ internal class Sink(val channels: Set<Identifier>, capacity: Int) {
     fun offer(notification: Notification): Boolean {
         flush()
         val isSent = channel.trySend(notification).isSuccess
-        if (!isSent) missed.incrementAndFetch()
+        if (!isSent) missed += 1L
         return isSent
     }
 
     fun flush() {
         val gap = missed.load()
         if (gap == 0L) return
-        if (channel.trySend(Notification.Lagged(gap)).isSuccess) missed.fetchAndAdd(-gap)
+        if (channel.trySend(Notification.Lagged(gap)).isSuccess) missed -= gap
     }
 
     fun attach(): Notification {

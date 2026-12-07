@@ -32,6 +32,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
+import kotlin.concurrent.atomics.plusAssign
 
 private const val PERIOD: Long = 100
 private const val ANSWER: Int = 42
@@ -47,7 +48,7 @@ class PoolSchedulerTest : FunSpec({
         test("runs once its delay has passed, on the dispatcher of the database") {
             runTest {
                 val runs = AtomicInt(0)
-                val task = scheduler().schedule({ runs.incrementAndFetch() }, PERIOD, TimeUnit.MILLISECONDS)
+                val task = scheduler().schedule({ runs += 1 }, PERIOD, TimeUnit.MILLISECONDS)
 
                 task.getDelay(TimeUnit.MILLISECONDS) shouldBe PERIOD
                 advanceTimeBy(PERIOD - 1)
@@ -73,7 +74,7 @@ class PoolSchedulerTest : FunSpec({
         test("never runs once it was cancelled") {
             runTest {
                 val runs = AtomicInt(0)
-                val task = scheduler().schedule({ runs.incrementAndFetch() }, PERIOD, TimeUnit.MILLISECONDS)
+                val task = scheduler().schedule({ runs += 1 }, PERIOD, TimeUnit.MILLISECONDS)
 
                 task.cancel(false) shouldBe true
                 advanceTimeBy(PERIOD * 2)
@@ -88,7 +89,7 @@ class PoolSchedulerTest : FunSpec({
             runTest {
                 val runs = AtomicInt(0)
                 val task = scheduler().scheduleWithFixedDelay(
-                    command = { runs.incrementAndFetch() },
+                    command = { runs += 1 },
                     initialDelay = 0,
                     delay = PERIOD,
                     unit = TimeUnit.MILLISECONDS,
