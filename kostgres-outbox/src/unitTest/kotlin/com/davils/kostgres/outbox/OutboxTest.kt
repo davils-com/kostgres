@@ -129,6 +129,14 @@ class OutboxTest : FunSpec({
             shouldThrow<ValidationException> { builder.build() }
         }
 
+        test("refuses a batch past its largest and no attempt at all") {
+            val builder = OutboxBuilder()
+            builder.batchSize = LARGEST_BATCH + 1
+            builder.maxAttempts = 0
+
+            builder.validate().violations shouldHaveSize 2
+        }
+
         test("refuses a publish timeout as long as the lease and a retry past its longest") {
             val builder = OutboxBuilder()
             builder.publishTimeout = 1.seconds
