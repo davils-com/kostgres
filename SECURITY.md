@@ -6,7 +6,8 @@ Security fixes are released for the latest minor version of the current major re
 
 | Version | Supported |
 |---------|-----------|
-| 1.0.x   | Yes       |
+| 2.0.x   | Yes       |
+| < 2.0   | No        |
 
 ## Reporting a Vulnerability
 
@@ -37,7 +38,8 @@ Kostgres guarantees:
 - **No connection without TLS 1.3**, unless the application switches TLS off explicitly, and no password over a
   connection without TLS. Trust comes from the krypt `TlsContext` the application hands in; the trust store of the
   JDK is never read implicitly. The context must verify the host name of the server or pin its key, and a context
-  that still offers TLS 1.2 is reported.
+  that still offers TLS 1.2 is reported. Kostgres never adds a key exchange to the context: krypt offers only hybrid
+  post-quantum groups unless the application names classical ones.
 - **Only SCRAM-SHA-256 or a client certificate** authenticates a connection; the driver refuses a server that asks
   for a weaker method.
 - **Nothing is read from the file system.** Kostgres opens every connection itself, with properties it builds
@@ -50,7 +52,8 @@ Kostgres guarantees:
   quoted once.
 - **No secret in telemetry.** Passwords are `SecretText`s of krypt; events, spans, meters and failures carry neither
   parameter values nor payloads nor the text of server messages, unless the application switches the diagnostics on,
-  and then only escaped through `SafeText`.
+  and then only escaped through `SafeText`. Log records never carry them, whether the diagnostics are on or not; an
+  unexpected exception is logged by its class only.
 - **No repetition of work that left the process.** A commit whose result is unknown, a statement timeout and a block
   that consumed an input which cannot be replayed are never retried.
 - **The environment never points Kostgres at a file.** `kostgres-environment` reads only variables that hold a value,
@@ -71,7 +74,7 @@ The following are **in scope**:
 - a way to make Kostgres connect without TLS, with a weaker authentication or to a server it should not trust,
 - a way to make Kostgres, the driver, the pool or Flyway read a file,
 - SQL injection through any API of Kostgres,
-- a secret, a parameter value, a payload or an unescaped server message in an event, span, meter, failure or
+- a secret, a parameter value, a payload or an unescaped server message in an event, span, meter, log record, failure or
   `toString`,
 - a retry that repeats a committed transaction or an input that cannot be replayed,
 - a transaction that runs for another tenant than its caller, or without one where tenancy is on,
@@ -95,6 +98,9 @@ The following are **not** vulnerabilities in Kostgres:
 - **HikariCP logs what the driver reports.** HikariCP writes its warnings about connections that failed to open or
   to validate through SLF4J, with the message of the driver, which may quote the server. Kostgres cannot keep these
   messages out of the log; route the logger `com.zaxxer.hikari` to a sink that may hold them, or raise its level.
+- **The failure handler gets the original exception.** The `FailureHandler` an application sets receives an unexpected
+  exception of a loop in the background as it was thrown. Its message may quote the server or the provider of the
+  credentials, so the sinks of the handler must be fit to hold it.
 - **Cancel requests travel without TLS.** PostgreSQL defines the cancel request as a separate connection that
   carries only the process id and the secret key of the session; the driver sends it without TLS. Someone who reads
   the network can therefore cancel a running statement, but neither read nor change data.
@@ -113,7 +119,7 @@ Releases are published to `https://repo.davils.com/releases` and signed with the
 Actions run that built it:
 
 ```bash
-gh attestation verify kostgres-core-1.0.0.jar --repo davils-com/kostgres --signer-repo davils-com/kotlin-workflow
+gh attestation verify kostgres-core-2.0.0.jar --repo davils-com/kostgres --signer-repo davils-com/kotlin-workflow
 ```
 
 Snapshots in `https://repo.davils.com/snapshots` are neither signed nor attested and are not meant for production.

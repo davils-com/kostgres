@@ -2,37 +2,36 @@
 
 Binding rules for every agent and every person working in this repository. Kostgres is the PostgreSQL library of
 Davils: a sealed connection path over the PostgreSQL JDBC driver and HikariCP, coroutine-native transactions with
-typed failures, replicas, tenancy, advisory locks and leader election, COPY and cursors, JetBrains Exposed inside those
-transactions, Flyway migrations fed from a source instead of a scan, `LISTEN` and `NOTIFY` as a flow and a
-transactional outbox, in Kotlin on the JVM. It is built on Kore, krypt, kontinuity, Konnect, kollect and konfetti,
-follows their rules and never logs: it reports through events, meters, spans and health, and the optional
-`kostgres-kheck` turns its events into logs. It is published under the Apache License 2.0 and is built for critical
-infrastructure, with security and correctness first.
+typed failures, replicas, tenancy, advisory locks and leader election, COPY and cursors, JetBrains Exposed inside
+those transactions, Flyway migrations fed from a source instead of a scan, `LISTEN` and `NOTIFY` as a flow and a
+transactional outbox, in Kotlin on the JVM. It is built on Kore, krypt, kontinuity, Konnect, kollect, konfetti and
+Knot and follows their rules: it reports through events, meters, spans and health, logs through the logging API of
+Kore (kore-kheck) and hands unexpected failures to the failure handler of Knot. It is published under the Apache
+License 2.0 and is built for critical infrastructure, with security and correctness first.
 
 ## Repository
 
 | Module | Artifact | Purpose |
 |---|---|---|
-| `kostgres-core` | `com.davils:kostgres-core` | The database: configuration, the sealed driver path, TLS through krypt, credentials, pools, handshake, transactions, statements, cursors, COPY, advisory locks, leader election, replicas, tenancy, the PgBouncer profile, failures, telemetry, health and drain |
+| `kostgres-core` | `com.davils:kostgres-core` | The database: configuration, the sealed driver path, TLS through krypt, credentials, pools, handshake, transactions, statements, cursors, COPY, advisory locks, leader election, replicas, tenancy, the PgBouncer profile, failures, telemetry, logs, health, drain and the shutdown through Knot |
 | `kostgres-exposed` | `com.davils:kostgres-exposed` | JetBrains Exposed inside the transactions of the core: the bridge, columns, tables, keyset paging and row streams |
 | `kostgres-migration` | `com.davils:kostgres-migration` | The migrator: Flyway fed from a `MigrationSource`, in memory or from named class path resources, never from a scan |
 | `kostgres-notification` | `com.davils:kostgres-notification` | `NOTIFY` inside a transaction and `LISTEN` as a flow with lag signalling |
 | `kostgres-outbox` | `com.davils:kostgres-outbox` | Optional transactional outbox with a relay and an inbox for idempotent processing |
-| `kostgres-shutdown` | `com.davils:kostgres-shutdown` | Optional binding of the database, the notifier and the relay to the coordinated shutdown of Knot |
-| `kostgres-kheck` | `com.davils:kostgres-kheck` | Optional logging of the events of Kostgres through `kore-kheck`, the logging API of Kore that kheck implements |
 | `kostgres-environment` | `com.davils:kostgres-environment` | Optional configuration of a database from the `PG*` variables through the environment of Knot |
-| `kostgres-testing` | `com.davils:kostgres-testing` | Test support for code built on Kostgres: an in-memory certificate authority for TLS and mTLS, transactions without a server, scripted failures and recorded statements; never on a production class path |
+| `kostgres-testing` | `com.davils:kostgres-testing` | Test support for code built on Kostgres: an in-memory certificate authority for TLS and mTLS, transactions without a server, scripted failures, recorded statements and a recording logger; never on a production class path |
 | `kostgres-fixture` | - | The one integration harness of this repository: PostgreSQL, TLS and streaming replication through Testcontainers, with certificates issued in memory; never published |
 | `kostgres-bom` | `com.davils:kostgres-bom` | The bill of materials: one version for every published Kostgres module |
 | `build-logic` | - | One convention plugin per Kreate concern, composed by `kostgres.jvm-library` for a library module, `kostgres.fixture` for the harness, `kostgres.bom` for the BOM and `kostgres.root` for the root project; they hold nothing but `plugins { }` and `kreate { }` |
 
-`kostgres-core` builds on `kore-core`, `krypt-core`, `krypt-tls`, `kontinuity-retry`, `kontinuity-circuit-breaker`,
-`kontinuity-bulkhead`, `konnect-core`, `konnect-internet-protocol`, `kollect-core`, `konfetti-core`,
-`kotlinx-coroutines-core` and `kotlinx-io-core`, and keeps the PostgreSQL JDBC driver and HikariCP to itself. Every
-other module builds on `kostgres-core`; `kostgres-exposed` adds Exposed and `kostgres-migration` keeps Flyway to itself.
-Knot is reached only through the optional `kostgres-shutdown` and `kostgres-environment`, the logging API
-`kore-kheck` only through `kostgres-kheck`, which never depends on `kheck-core` or `kheck-testing`. The code is
-ported from the PostgreSQL adapter of an internal Davils project and hardened on the way.
+`kostgres-core` builds on `kore-core`, `kore-kheck`, `knot-shutdown`, `knot-failure`, `krypt-core`, `krypt-tls`,
+`kontinuity-retry`, `kontinuity-circuit-breaker`, `kontinuity-bulkhead`, `konnect-core`, `konnect-internet-protocol`,
+`kollect-core`, `konfetti-core`, `kotlinx-coroutines-core` and `kotlinx-io-core`, and keeps the PostgreSQL JDBC driver
+and HikariCP to itself. Every other module builds on `kostgres-core`; `kostgres-exposed` adds Exposed and
+`kostgres-migration` keeps Flyway to itself. `knot-environment` is reached only through the optional
+`kostgres-environment`. Logs go only through the API `kore-kheck`, in main and test code alike, never through an
+implementation such as kheck. The code is ported from the PostgreSQL adapter of an internal Davils project and
+hardened on the way.
 
 The root package of a module is `com.davils.kostgres.<module without kostgres- and without hyphens>`, such as
 `com.davils.kostgres.core` or `com.davils.kostgres.notification`. Its Java module, declared in
@@ -109,8 +108,13 @@ not analyse them.
 - **Nothing global.** No mutable singletons, no static configuration, no threads or timers of the library's own: every
   coroutine runs in the scope and on the dispatcher the caller hands in. The TLS context of a connection travels in
   the connection properties to the socket factory the driver creates by reflection, never through a registry.
-- **No logging.** Kostgres reports through konfetti events, kollect meters and spans and kollect health. Only
-  `kostgres-kheck` writes log records, and only from those events.
+- **Logs only to the logger of the configuration.** The core writes the events of a database through `DatabaseLog`,
+  every other module through `Database.background`. A record carries names, kinds, classes and SQLSTATE codes, never a
+  secret, a parameter, a payload, the text of the server or the message of an exception, and a logger that throws
+  fails nothing.
+- **A loop in the background never dies silently.** Each round runs inside `BackgroundLoop.attempt`, which logs an
+  unexpected failure and hands it to the failure handler, once until the loop recovers. Expected failures are values
+  and never go there. The handler belongs to the application, which closes it.
 
 ## Security rules
 
@@ -186,8 +190,9 @@ messages. Kostgres is built so that a mistake of a caller fails closed.
 
 - Dependencies are declared in `gradle/libs.versions.toml`. Libraries of JetBrains and of Davils may be added when
   they are needed; every other dependency needs the approval of a maintainer. kontinuity and Konnect are direct
-  dependencies of the core, never optional modules. An integration with another Davils library that a consumer may not
-  want, such as Knot or kheck, is an optional module of its own.
+  dependencies of the core, never optional modules, and so are `kore-kheck`, `knot-shutdown` and `knot-failure`. An
+  integration with another Davils library that a consumer may not want, such as `knot-environment`, is an optional
+  module of its own.
 - Only `repo.davils.com` serves `com.davils` and its subgroups, through `exclusiveContent`. Everything else comes from
   Maven Central, except the Gradle plugins only the Gradle Plugin Portal has. Nothing is ever resolved from
   `mavenLocal()`; a local build installed by `kreateLocalPublish` comes only through the repository the Kreate

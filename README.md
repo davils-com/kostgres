@@ -7,21 +7,20 @@ inside those transactions, [Flyway](https://github.com/flyway/flyway) migrations
 `LISTEN` and `NOTIFY` as a flow and a transactional outbox. It is built on
 [Kore](https://github.com/davils-com/kore), [krypt](https://github.com/davils-com/krypt),
 [kontinuity](https://github.com/davils-com/kontinuity), [Konnect](https://github.com/davils-com/konnect),
-[kollect](https://github.com/davils-com/kollect) and [konfetti](https://github.com/davils-com/konfetti), and it is
-built for critical infrastructure: TLS 1.3 is on, nothing is read from the file system and nothing is retried that
-could already have happened. It is published under the [Apache License 2.0](LICENSE).
+[kollect](https://github.com/davils-com/kollect), [konfetti](https://github.com/davils-com/konfetti) and
+[Knot](https://github.com/davils-com/knot), and it is built for critical infrastructure: TLS 1.3 is on, nothing is
+read from the file system and nothing is retried that could already have happened. It is published under the
+[Apache License 2.0](LICENSE).
 
 | Module | Artifact | What it holds |
 |---|---|---|
-| `kostgres-core` | `com.davils:kostgres-core` | The database: configuration, the sealed driver path, TLS, credentials, pools, transactions, statements, cursors, COPY, advisory locks, leader election, replicas, tenancy, failures, telemetry, health and drain |
+| `kostgres-core` | `com.davils:kostgres-core` | The database: configuration, the sealed driver path, TLS, credentials, pools, transactions, statements, cursors, COPY, advisory locks, leader election, replicas, tenancy, failures, telemetry, logs, health, drain and shutdown |
 | `kostgres-exposed` | `com.davils:kostgres-exposed` | Exposed inside the transactions of Kostgres: PostgreSQL columns, a table with a uuidv7 identity, keyset paging and row streams |
 | `kostgres-migration` | `com.davils:kostgres-migration` | Flyway fed from a `MigrationSource`, in memory or from named class path resources |
 | `kostgres-notification` | `com.davils:kostgres-notification` | `NOTIFY` inside a transaction and `LISTEN` as a flow with lag signalling |
 | `kostgres-outbox` | `com.davils:kostgres-outbox` | A transactional outbox with competing relays, dead letters and an inbox for processing a message once |
-| `kostgres-shutdown` | `com.davils:kostgres-shutdown` | The database, relays and notifiers in the orderly shutdown of [Knot](https://github.com/davils-com/knot) |
-| `kostgres-kheck` | `com.davils:kostgres-kheck` | The events of a database as structured logs through `kore-kheck`, the logging API of [Kore](https://github.com/davils-com/kore) that [kheck](https://github.com/davils-com/kheck) implements |
 | `kostgres-environment` | `com.davils:kostgres-environment` | A database described from the `PG*` variables of libpq through the environment of Knot |
-| `kostgres-testing` | `com.davils:kostgres-testing` | Scripted transactions without a server and an in-memory certificate authority for tests |
+| `kostgres-testing` | `com.davils:kostgres-testing` | Scripted transactions without a server, a recording logger and an in-memory certificate authority for tests |
 | `kostgres-bom` | `com.davils:kostgres-bom` | The bill of materials of every module |
 
 Every module requires JDK 25 and Kotlin 2.4 or newer, and PostgreSQL 18 or newer on the server.
@@ -46,7 +45,7 @@ dependencyResolutionManagement {
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation(platform("com.davils:kostgres-bom:1.0.0"))
+    implementation(platform("com.davils:kostgres-bom:2.0.0"))
     implementation("com.davils:kostgres-core")
     testImplementation("com.davils:kostgres-testing")
 }
@@ -72,6 +71,26 @@ val database = postgres(scope, Dispatchers.IO) {
         preference = ReadPreference.ReplicaPreferred
     }
 }
+```
+
+krypt offers only hybrid post-quantum key exchanges unless the context names others, while PostgreSQL 18 accepts only
+classical ones out of the box, so such a server refuses the handshake. Let the server take the hybrid group, which
+needs OpenSSL 3.5 or newer:
+
+```
+ssl_groups = 'X25519MLKEM768:X25519:prime256v1'
+```
+
+Where the server cannot be changed, name the classical group in the context. A recorded connection can then be
+decrypted once a quantum computer breaks X25519:
+
+```kotlin
+val clientContext = TlsContext(
+    tls(TlsRole.Client, crypto) {
+        namedGroups = listOf(NamedGroup.X25519MlKem768, NamedGroup.X25519)
+        trust { anchors = trustAnchors }
+    },
+)
 ```
 
 Every call returns an `Outcome` instead of throwing. A failure is a `DatabaseFailure`, classified as transient,
@@ -147,7 +166,27 @@ database.transaction { if (inbox.once(this, delivery.id).bind()) ship(delivery) 
 Messages of one topic and key are published in the order their transactions committed, at least once; a message the
 relay gave up on becomes a dead letter that `requeue` puts back.
 
-## Shutdown, logs and the environment
+## Logs and failures
+
+```kotlin
+val database = postgres(scope, Dispatchers.IO) {
+    applicationName = "billing"
+    logger = applicationLogger
+    failures = failureHandler
+}
+```
+
+The database logs to the `logger` it is given, any `Logger` of `kore-kheck` such as one of
+[kheck](https://github.com/davils-com/kheck), and to none by default. It needs no event bus. The records go to
+`kostgres` and its children `pool`, `node`, `transaction`, `leadership`, `background`, `notification` and `outbox`, and
+carry names, kinds and SQLSTATE codes only, never a secret, a parameter, a payload or the text of the server.
+
+An unexpected failure of a loop in the background, such as the renewal of the credentials, the check of the replicas,
+an election, a notifier or a relay, never ends that loop. It is logged by its class and handed to the `FailureHandler`
+of Knot as `FailureOrigin.Component`, such as `postgres-outbox-relay`, once until the loop recovers. Failures a call
+returns stay with the caller. The application closes the handler.
+
+## Shutdown and the environment
 
 ```kotlin
 val shutdown = shutdown(scope) {
@@ -155,8 +194,6 @@ val shutdown = shutdown(scope) {
     notifier(notifier)
     postgres(database)
 }
-
-bus.logDatabaseEvents(logging.logger("kostgres"))
 
 val fromEnvironment = postgres(scope, Dispatchers.IO) {
     applicationName = "billing"
