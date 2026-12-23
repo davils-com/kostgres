@@ -20,8 +20,12 @@ version: 1
 gradle:
   args: ["--stacktrace"]
 
+# The integration tests start PostgreSQL in Docker through Testcontainers, which only ubuntu-latest offers with Linux
+# containers, so they run on the first leg. The legs on Windows and macOS run the unit tests, which cover the pools,
+# the transactions and the loops in the background on the threads, timers and line breaks of those hosts.
 check:
   tasks: [check]
+  secondary-tasks: [unitTest]
   reproducible:
     clean-tasks:
       - ":kostgres-core:clean"
@@ -29,8 +33,6 @@ check:
       - ":kostgres-migration:clean"
       - ":kostgres-notification:clean"
       - ":kostgres-outbox:clean"
-      - ":kostgres-shutdown:clean"
-      - ":kostgres-kheck:clean"
       - ":kostgres-environment:clean"
       - ":kostgres-testing:clean"
     tasks:
@@ -39,8 +41,6 @@ check:
       - ":kostgres-migration:jar"
       - ":kostgres-notification:jar"
       - ":kostgres-outbox:jar"
-      - ":kostgres-shutdown:jar"
-      - ":kostgres-kheck:jar"
       - ":kostgres-environment:jar"
       - ":kostgres-testing:jar"
     artifacts:
@@ -49,21 +49,25 @@ check:
       - "kostgres-migration/build/libs/*.jar"
       - "kostgres-notification/build/libs/*.jar"
       - "kostgres-outbox/build/libs/*.jar"
-      - "kostgres-shutdown/build/libs/*.jar"
-      - "kostgres-kheck/build/libs/*.jar"
       - "kostgres-environment/build/libs/*.jar"
       - "kostgres-testing/build/libs/*.jar"
 
+# develop, main and a tag check on Linux, Windows and macOS. kotlin-workflow makes macOS an optional runner on develop
+# and main, which holds nothing up; a tag needs every runner.
 policy:
   push-develop:
     stages: [check, snapshot]
+    os: [ubuntu-latest, windows-latest, macos-latest]
     overrides:
       check:
         reproducible: { enabled: true }
   push-main:
+    os: [ubuntu-latest, windows-latest, macos-latest]
     overrides:
       check:
         reproducible: { enabled: true }
+  tag:
+    os: [ubuntu-latest, windows-latest, macos-latest]
 
 security:
   gradle:
@@ -79,8 +83,6 @@ publish:
     - ":kostgres-migration:publishAllPublicationsToDavilsRepository"
     - ":kostgres-notification:publishAllPublicationsToDavilsRepository"
     - ":kostgres-outbox:publishAllPublicationsToDavilsRepository"
-    - ":kostgres-shutdown:publishAllPublicationsToDavilsRepository"
-    - ":kostgres-kheck:publishAllPublicationsToDavilsRepository"
     - ":kostgres-environment:publishAllPublicationsToDavilsRepository"
     - ":kostgres-testing:publishAllPublicationsToDavilsRepository"
     - ":kostgres-bom:publishAllPublicationsToDavilsRepository"
@@ -108,12 +110,6 @@ release:
       - path: com/davils/kostgres-outbox
         artifact: kostgres-outbox
         task: ":kostgres-outbox:publishMavenPublicationToDavilsRepository"
-      - path: com/davils/kostgres-shutdown
-        artifact: kostgres-shutdown
-        task: ":kostgres-shutdown:publishMavenPublicationToDavilsRepository"
-      - path: com/davils/kostgres-kheck
-        artifact: kostgres-kheck
-        task: ":kostgres-kheck:publishMavenPublicationToDavilsRepository"
       - path: com/davils/kostgres-environment
         artifact: kostgres-environment
         task: ":kostgres-environment:publishMavenPublicationToDavilsRepository"
@@ -130,8 +126,6 @@ release:
       - "kostgres-migration/build/libs/*.jar"
       - "kostgres-notification/build/libs/*.jar"
       - "kostgres-outbox/build/libs/*.jar"
-      - "kostgres-shutdown/build/libs/*.jar"
-      - "kostgres-kheck/build/libs/*.jar"
       - "kostgres-environment/build/libs/*.jar"
       - "kostgres-testing/build/libs/*.jar"
   github-release:
