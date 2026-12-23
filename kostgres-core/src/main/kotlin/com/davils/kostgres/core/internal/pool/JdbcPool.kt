@@ -26,18 +26,33 @@ import com.davils.kostgres.core.internal.session.SessionApi
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import kotlinx.coroutines.flow.StateFlow
+import java.sql.Connection
 import java.sql.SQLException
 
 internal class JdbcPool(settings: HikariConfig, override val failures: StateFlow<ConnectFailure>) : PoolApi {
-    @Suppress("MissingUseCall")
-    private val pool = lazy { HikariDataSource(settings) }
+    private val dated = settings.dataSource?.let(::DatedDataSource)
 
+    @Suppress("MissingUseCall")
+    private val pool = lazy {
+        settings.dataSource = dated
+        HikariDataSource(settings)
+    }
+
+    @Suppress("MissingUseCall")
     override fun borrow(): DriverOutcome<SessionApi> {
         val borrowed = isolated {
             val source = pool.value
-            JdbcSession(connection = source.connection, evict = source::evictConnection)
+            JdbcSession(connection = current(source), evict = source::evictConnection)
         }
         return borrowed.fold(onSuccess = { session -> DriverOutcome.Done(session) }, onFailure = ::refusalOf)
+    }
+
+    @Suppress("MissingUseCall")
+    private tailrec fun current(source: HikariDataSource): Connection {
+        val connection = source.connection
+        if (dated?.isOutdated(connection) != true) return connection
+        source.evictConnection(connection)
+        return current(source)
     }
 
     private fun refusalOf(failure: Throwable): DriverOutcome<SessionApi> {
@@ -46,6 +61,7 @@ internal class JdbcPool(settings: HikariConfig, override val failures: StateFlow
     }
 
     override fun retire() {
+        dated?.outdate()
         if (!pool.isInitialized()) return
         pool.value.hikariPoolMXBean?.softEvictConnections()
     }

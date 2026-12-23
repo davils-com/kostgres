@@ -25,11 +25,22 @@ import com.zaxxer.hikari.HikariConfig
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
 import java.sql.SQLException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 import javax.sql.DataSource
 
+private const val OPEN: String = "getConnection"
 private const val CONNECTION_TIMEOUT: Long = 250
+private const val PATIENT_TIMEOUT: Long = 20_000
+
+private suspend fun <T> blocking(dispatcher: CoroutineDispatcher = Dispatchers.IO, block: () -> T): T =
+    withContext(dispatcher) { block() }
 
 private fun configOf(source: DataSource): HikariConfig {
     val config = HikariConfig()
@@ -44,7 +55,7 @@ private fun configOf(source: DataSource): HikariConfig {
 class JdbcPoolTest : FunSpec({
     context("a pool of HikariCP") {
         test("lends sessions, counts them and evicts them softly once started") {
-            val source = proxyOf(DataSource::class.java, mapOf("getConnection" to { _ -> fakeConnection() }))
+            val source = proxyOf(DataSource::class.java, mapOf(OPEN to { _ -> fakeConnection() }))
             val pool = JdbcPool(configOf(source), MutableStateFlow(ConnectFailure.NONE))
             pool.sizes() shouldBe PoolSizes(open = 0, idle = 0)
             pool.retire()
@@ -55,10 +66,42 @@ class JdbcPoolTest : FunSpec({
             pool.close()
         }
 
+        test("replaces a connection whose opening began before the pool was retired") {
+            val opening = CountDownLatch(1)
+            val retired = CountDownLatch(1)
+            val opened = AtomicInteger()
+            val source = proxyOf(
+                DataSource::class.java,
+                mapOf(
+                    OPEN to { _ ->
+                        if (opened.incrementAndGet() == 1) {
+                            opening.countDown()
+                            retired.await()
+                        }
+                        fakeConnection()
+                    },
+                ),
+            )
+            val config = configOf(source)
+            config.connectionTimeout = PATIENT_TIMEOUT
+            val pool = JdbcPool(config, MutableStateFlow(ConnectFailure.NONE))
+            val borrow = async { blocking { pool.borrow() } }
+            blocking { opening.await() }
+            pool.retire()
+            retired.countDown()
+
+            val session = borrow.await().shouldBeInstanceOf<DriverOutcome.Done<SessionApi>>().value
+
+            opened.get() shouldBe 2
+            pool.sizes().open shouldBe 1
+            session.close()
+            pool.close()
+        }
+
         test("refuses a borrow when the driver fails or the pool cannot start") {
             val failing = proxyOf(
                 DataSource::class.java,
-                mapOf("getConnection" to { _ -> throw SQLException("refused", "08001") }),
+                mapOf(OPEN to { _ -> throw SQLException("refused", "08001") }),
             )
             val refused = JdbcPool(configOf(failing), MutableStateFlow(ConnectFailure.NONE))
             refused.borrow().shouldBeInstanceOf<DriverOutcome.Failed>()
