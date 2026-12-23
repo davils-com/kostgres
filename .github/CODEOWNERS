@@ -9,8 +9,6 @@
 /kostgres-migration/api/                @davils-com/maintainers
 /kostgres-notification/api/             @davils-com/maintainers
 /kostgres-outbox/api/                   @davils-com/maintainers
-/kostgres-shutdown/api/                 @davils-com/maintainers
-/kostgres-kheck/api/                    @davils-com/maintainers
 /kostgres-environment/api/              @davils-com/maintainers
 /kostgres-testing/api/                  @davils-com/maintainers
 

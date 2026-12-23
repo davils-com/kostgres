@@ -14,9 +14,12 @@
  * limitations under the License.
  */
 
+@file:OptIn(DavilsInternal::class)
+
 package com.davils.kostgres.core.internal
 
 import com.davils.konnect.core.port.Port
+import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kore.core.budget.Deadline
 import com.davils.kore.core.outcome.Outcome
 import com.davils.kore.core.size.DataSize
@@ -39,6 +42,7 @@ import com.davils.kostgres.core.fixture.ScriptedSession
 import com.davils.kostgres.core.fixture.USER
 import com.davils.kostgres.core.fixture.configured
 import com.davils.kostgres.core.fixture.fakeConnection
+import com.davils.kostgres.core.fixture.quietLoop
 import com.davils.kostgres.core.fixture.scripted
 import com.davils.kostgres.core.internal.connector.Observed
 import com.davils.kostgres.core.internal.connector.SealedDataSource
@@ -81,6 +85,7 @@ private suspend fun checkSealedDataSource() {
         provider = CredentialsProvider.of(USER, SecretText.of("p")),
         refreshAhead = 1.seconds,
         clock = Clock.System,
+        loop = quietLoop(),
         onRotated = {},
     )
     var version: String? = null

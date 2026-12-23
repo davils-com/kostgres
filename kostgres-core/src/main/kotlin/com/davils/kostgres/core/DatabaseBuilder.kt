@@ -16,8 +16,10 @@
 
 package com.davils.kostgres.core
 
+import com.davils.knot.failure.FailureHandler
 import com.davils.kore.core.annotation.DavilsDsl
 import com.davils.kore.core.dsl.ValidatingBuilder
+import com.davils.kore.kheck.Logger
 import com.davils.kostgres.core.connection.ConnectionBuilder
 import com.davils.kostgres.core.connection.ConnectionConfiguration
 import com.davils.kostgres.core.credentials.CredentialsProvider
@@ -129,6 +131,33 @@ public class DatabaseBuilder internal constructor() : ValidatingBuilder<Database
      * @since 1.0.0
      */
     public var profile: Profile = Profile.Direct
+        set(value) {
+            checkOpen()
+            field = value
+        }
+
+    /**
+     * Where the database logs what an operator acts on; [Logger.None], which writes nothing, by default. The records
+     * go to the children of `kostgres`, such as `kostgres.pool`, need no event bus and carry names, kinds and SQLSTATE
+     * codes only, never a secret, a parameter, a payload or the text of the server.
+     *
+     * @since 2.0.0
+     */
+    public var logger: Logger = Logger.None
+        set(value) {
+            checkOpen()
+            field = value
+        }
+
+    /**
+     * Takes the unexpected failures of the loops that run in the background: the renewal of the credentials, the
+     * check of the replicas, elections, notifiers and relays; `null` for none, the default. A loop goes on after such
+     * a failure, and one that keeps failing hands it over once. Failures a call returns never go there. The handler
+     * gets the original exception, whose message may quote the server; its owner closes it, never the database.
+     *
+     * @since 2.0.0
+     */
+    public var failures: FailureHandler? = null
         set(value) {
             checkOpen()
             field = value

@@ -16,9 +16,12 @@
 
 package com.davils.kostgres.notification
 
+import com.davils.knot.failure.failures
 import com.davils.konnect.core.port.Port
 import com.davils.kore.core.outcome.Outcome
 import com.davils.kostgres.core.Database
+import com.davils.kostgres.core.DatabaseBuilder
+import com.davils.kostgres.core.credentials.CredentialsProvider
 import com.davils.kostgres.core.name.Identifier
 import com.davils.kostgres.core.postgres
 import com.davils.krypt.core.SecretText
@@ -32,9 +35,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration
@@ -45,18 +50,22 @@ private const val REFUSED: Int = 3
 private val CHANNEL: Identifier = Identifier("orders")
 private val SETTLED: Duration = 10.seconds
 
-private fun unreachable(scope: CoroutineScope, dispatcher: CoroutineDispatcher = Dispatchers.IO): Database =
-    postgres(scope, dispatcher) {
-        applicationName = "unit"
-        endpoint {
-            host = "127.0.0.1"
-            port = Port(1)
-            database = "orders"
-        }
-        tls { isDisabled = true }
-        isPlaintextPasswordAllowed = true
-        credentials("app", SecretText.of("secret"))
+private fun unreachable(
+    scope: CoroutineScope,
+    dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    configure: DatabaseBuilder.() -> Unit = {},
+): Database = postgres(scope, dispatcher) {
+    applicationName = "unit"
+    endpoint {
+        host = "127.0.0.1"
+        port = Port(1)
+        database = "orders"
     }
+    tls { isDisabled = true }
+    isPlaintextPasswordAllowed = true
+    credentials("app", SecretText.of("secret"))
+    configure()
+}
 
 private fun Notifier.subscription(): Flow<Notification> =
     listen(setOf(CHANNEL)).shouldBeInstanceOf<Outcome.Success<Flow<Notification>>>().value
@@ -75,6 +84,31 @@ class ListenerTest : FunSpec({
                 withTimeout(SETTLED) { notifier.state.first { state -> state == NotifierState.Reconnecting } }
                 listening.cancel()
                 withTimeout(SETTLED) { notifier.state.first { state -> state == NotifierState.Idle } }
+            } finally {
+                notifier.close()
+                database.close()
+                scope.cancel()
+            }
+        }
+
+        test("survives a provider of credentials that throws and hands its failure over once") {
+            val scope = CoroutineScope(Job())
+            val handler = failures(scope)
+            val database = unreachable(scope) {
+                credentials = CredentialsProvider { error("the vault is sealed") }
+                failures = handler
+            }
+            val notifier = database.notifier(scope) {
+                retry = 10.milliseconds
+                maxRetry = 10.milliseconds
+            }
+            try {
+                scope.launch { notifier.subscription().collect {} }
+                withTimeout(SETTLED) { notifier.state.first { state -> state == NotifierState.Reconnecting } }
+                delay(100.milliseconds)
+                notifier.state.value shouldBe NotifierState.Reconnecting
+                handler.metrics().reported shouldBe 1
+                scope.isActive shouldBe true
             } finally {
                 notifier.close()
                 database.close()

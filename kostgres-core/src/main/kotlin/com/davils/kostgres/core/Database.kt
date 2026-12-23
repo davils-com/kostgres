@@ -110,12 +110,25 @@ public class Database internal constructor(
     AutoCloseable {
     private val mutableState = MutableStateFlow(DatabaseState.Created)
     private val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
+
+    /**
+     * What the loops in the background of the database report to, for the modules of Kostgres.
+     *
+     * @since 2.0.0
+     */
+    @DavilsInternal
+    public val background: Background = Background(
+        database = configuration.name,
+        logger = configuration.logger,
+        failures = configuration.failures,
+    )
     private val telemetry = Telemetry(
         database = configuration.name,
         configuration = configuration.telemetry,
         server = configuration.endpoint.addresses
             .first()
             .toString(),
+        logger = configuration.logger,
     )
     private val classifier = FailureClassifier(
         isDiagnosticsEnabled = configuration.telemetry.isDiagnosticsEnabled,
@@ -125,6 +138,7 @@ public class Database internal constructor(
         provider = configuration.credentials,
         refreshAhead = configuration.credentialsRefresh,
         clock = configuration.telemetry.clock,
+        loop = background.loop(CREDENTIALS_LOOP),
         onRotated = ::rotated,
     )
     private val scheduler = PoolScheduler(scope, dispatcher, configuration.telemetry.timeSource)
@@ -211,6 +225,7 @@ public class Database internal constructor(
             router = router,
             queries = queries,
             telemetry = telemetry,
+            loop = background.loop(REPLICA_LOOP),
             interval = configuration.replicas.checkInterval,
             timeSource = configuration.telemetry.timeSource,
         )
@@ -427,6 +442,7 @@ public class Database internal constructor(
             options = options,
             entropy = resilience.entropy,
             state = state,
+            loop = background.loop(ELECTION_LOOP),
         )
         scope.launch { election.run() }
         return state.asStateFlow()
@@ -476,6 +492,9 @@ public class Database internal constructor(
 
     private companion object {
         private const val UNKNOWN_VERSION: String = "unknown"
+        private const val CREDENTIALS_LOOP: String = "credentials-renewal"
+        private const val REPLICA_LOOP: String = "replica-monitor"
+        private const val ELECTION_LOOP: String = "election"
         private const val VALIDATION_SECONDS: Int = 5
     }
 }

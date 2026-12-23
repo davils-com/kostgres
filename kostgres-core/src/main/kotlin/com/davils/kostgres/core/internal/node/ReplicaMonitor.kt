@@ -16,34 +16,37 @@
 
 package com.davils.kostgres.core.internal.node
 
-import com.davils.kore.core.failure.attempted
+import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kore.core.outcome.Outcome
 import com.davils.kore.core.outcome.getOrNull
+import com.davils.kostgres.core.BackgroundLoop
 import com.davils.kostgres.core.failure.DatabaseFailure
 import com.davils.kostgres.core.failure.Phase
 import com.davils.kostgres.core.failure.TimeoutKind
 import com.davils.kostgres.core.internal.telemetry.Telemetry
 import com.davils.kostgres.core.replica.Position
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeoutOrNull
 import java.sql.Connection
 import java.sql.ResultSet
-import kotlin.coroutines.coroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
+@OptIn(DavilsInternal::class)
 internal class ReplicaMonitor(
     private val router: Router,
     private val queries: NodeQueries,
     private val telemetry: Telemetry,
+    private val loop: BackgroundLoop,
     private val interval: Duration,
     private val timeSource: TimeSource,
 ) {
     suspend fun run() {
-        while (coroutineContext.isActive) {
-            attempted { check() }
+        while (currentCoroutineContext().isActive) {
+            loop.attempt { check() }
             delay(interval)
         }
     }

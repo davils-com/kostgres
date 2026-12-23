@@ -88,7 +88,7 @@ public final class com/davils/kostgres/outbox/OutboxesKt {
 	public static synthetic fun outbox$default (Lcom/davils/kostgres/core/Database;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/davils/kostgres/outbox/Outbox;
 }
 
-public abstract interface com/davils/kostgres/outbox/Publisher {
+public abstract interface class com/davils/kostgres/outbox/Publisher {
 	public abstract fun publish (Lcom/davils/kostgres/outbox/Delivery;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
@@ -97,6 +97,11 @@ public final class com/davils/kostgres/outbox/Relay : java/lang/AutoCloseable {
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun stop-VtjQ1oo (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kostgres/outbox/RelayShutdownsKt {
+	public static final fun relay-exY8QGI (Lcom/davils/knot/shutdown/ShutdownPlanBuilder;Lcom/davils/kostgres/outbox/Relay;JLjava/lang/String;)V
+	public static synthetic fun relay-exY8QGI$default (Lcom/davils/knot/shutdown/ShutdownPlanBuilder;Lcom/davils/kostgres/outbox/Relay;JLjava/lang/String;ILjava/lang/Object;)V
 }
 
 public final class com/davils/kostgres/outbox/RelayState : java/lang/Enum {

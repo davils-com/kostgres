@@ -33,6 +33,7 @@ dependencies {
 
 configurations.matching { configuration -> configuration.name == "unitTestImplementation" }.configureEach {
     dependencies.add(project.dependencies.create(libs.kotlinx.coroutines.test.get()))
+    dependencies.add(project.dependencies.project(mapOf("path" to ":kostgres-testing")))
 }
 
 configurations.matching { configuration -> configuration.name == "integrationTestImplementation" }.configureEach {

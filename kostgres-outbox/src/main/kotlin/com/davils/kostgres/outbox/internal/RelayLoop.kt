@@ -27,6 +27,9 @@ import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kore.core.failure.attempted
 import com.davils.kore.core.outcome.Outcome
 import com.davils.kore.core.outcome.getOrNull
+import com.davils.kore.kheck.info
+import com.davils.kore.kheck.warn
+import com.davils.kostgres.core.BackgroundLoop
 import com.davils.kostgres.core.Database
 import com.davils.kostgres.core.failure.DatabaseFailure
 import com.davils.kostgres.core.statement.SqlType
@@ -52,17 +55,20 @@ internal class RelayLoop(
 ) {
     private val backoff = exponential(initial = configuration.retry, maximum = configuration.maxRetry)
         .jittered(Jitter.Equal)
+    private val loop: BackgroundLoop = database.background.loop(LOOP)
     private var failures: Int = 0
     private var pause: Duration = Duration.ZERO
 
     suspend fun run() {
         while (state.value != RelayState.Closed) {
-            val rest = when (val claimed = claimed()) {
-                is Outcome.Failure -> failed(claimed.failure)
-                is Outcome.Success -> relayed(claimed.value)
-            }
-            rested(rest)
+            val rest = loop.attempt { round() }
+            rested(rest.getOrElse { paused() })
         }
+    }
+
+    private suspend fun round(): Duration = when (val claimed = claimed()) {
+        is Outcome.Failure -> failed(claimed.failure)
+        is Outcome.Success -> relayed(claimed.value)
     }
 
     private suspend fun claimed(): Outcome<List<Claimed>, DatabaseFailure> {
@@ -73,7 +79,12 @@ internal class RelayLoop(
 
     private fun failed(failure: DatabaseFailure): Duration {
         if (failure == DatabaseFailure.Closed) state.value = RelayState.Closed
-        state.compareAndSet(expect = RelayState.Relaying, update = RelayState.Failing)
+        return paused()
+    }
+
+    private fun paused(): Duration {
+        val isInterrupted = state.compareAndSet(expect = RelayState.Relaying, update = RelayState.Failing)
+        if (isInterrupted) interrupted()
         failures += 1
         pause = backoff.delayBefore(attempt = failures + 1, previous = pause, entropy = SecureEntropy)
         return pause
@@ -82,7 +93,8 @@ internal class RelayLoop(
     private suspend fun relayed(claimed: List<Claimed>): Duration {
         failures = 0
         pause = Duration.ZERO
-        state.compareAndSet(expect = RelayState.Failing, update = RelayState.Relaying)
+        val isResumed = state.compareAndSet(expect = RelayState.Failing, update = RelayState.Relaying)
+        if (isResumed) resumed()
         claimed.sortedBy(Claimed::position).forEach { message -> settled(message) }
         val isDrained = claimed.size < configuration.batchSize
         return configuration.pollInterval.takeIf { isDrained } ?: Duration.ZERO
@@ -105,24 +117,56 @@ internal class RelayLoop(
         val error = published.fold(onSuccess = { done -> TIMEOUT.takeIf { done == null } }, onFailure = ::nameOf)
         counted(claimed, error)
         val settlement = settlementOf(claimed, error)
-        database.transaction { execute(settlement).bind() }
+        val settled = database.transaction { execute(settlement).bind() }
+        val isBuried = error != null && isExhausted(claimed) && settled is Outcome.Success
+        if (isBuried) buried(claimed, error)
     }
+
+    private fun isExhausted(claimed: Claimed): Boolean = claimed.attempt >= configuration.maxAttempts
 
     private fun settlementOf(claimed: Claimed, error: String?): Statement {
         if (error == null) return statements.published(claimed)
-        val isExhausted = claimed.attempt >= configuration.maxAttempts
         val retried = claimed.attempt + 1
         val next = backoff.delayBefore(attempt = retried, previous = Duration.ZERO, entropy = SecureEntropy)
-        return statements.buried(claimed, error).takeIf { isExhausted } ?: statements.postponed(claimed, next)
+        return statements.buried(claimed, error).takeIf { isExhausted(claimed) } ?: statements.postponed(claimed, next)
     }
 
     private fun counted(claimed: Claimed, error: String?) {
         val registered = meters ?: return
-        val isExhausted = claimed.attempt >= configuration.maxAttempts
         val name = database.configuration.name
         val family = registered.published.takeIf { error == null } ?: registered.failed
         family.with(name).increment()
-        if (error != null && isExhausted) registered.deadLettered.with(name).increment()
+        if (error != null && isExhausted(claimed)) registered.deadLettered.with(name).increment()
+    }
+
+    private fun interrupted() {
+        database.background.log(AREA) { name ->
+            warn {
+                field(name = DATABASE, value = name)
+                "the relay cannot claim messages and tries again"
+            }
+        }
+    }
+
+    private fun resumed() {
+        database.background.log(AREA) { name ->
+            info {
+                field(name = DATABASE, value = name)
+                "the relay claims messages again"
+            }
+        }
+    }
+
+    private fun buried(claimed: Claimed, error: String) {
+        database.background.log(AREA) { name ->
+            warn {
+                field(name = DATABASE, value = name)
+                field(name = "id", value = claimed.id.toString())
+                field(name = "attempts", value = claimed.attempt)
+                field(name = "error", value = error)
+                "the relay gave up a message, which is a dead letter now"
+            }
+        }
     }
 
     private suspend fun rested(rest: Duration) {
@@ -131,6 +175,9 @@ internal class RelayLoop(
     }
 
     private companion object {
+        private const val LOOP: String = "outbox-relay"
+        private const val AREA: String = "outbox"
+        private const val DATABASE: String = "database"
         private const val PAYLOAD: String = "payload"
         private const val TIMEOUT: String = "timeout"
         private const val UNKNOWN: String = "unknown"

@@ -27,8 +27,8 @@ import kotlin.time.TimeSource
 
 /**
  * Decides where a database reports what it does: meters to a kollect registry, spans to a kollect tracer and events to
- * a konfetti bus. Kostgres never logs; `kostgres-kheck` turns its events into logs. Nothing it reports carries a
- * secret, a parameter value, a payload or the text of a server message unless the diagnostics are on.
+ * a konfetti bus. Its logs go to the logger of the database instead. Nothing it reports carries a secret, a parameter
+ * value, a payload or the text of a server message unless the diagnostics are on.
  *
  * @since 1.0.0
  */

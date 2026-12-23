@@ -14,10 +14,15 @@
  * limitations under the License.
  */
 
+@file:OptIn(DavilsInternal::class)
+
 package com.davils.kostgres.core.internal.credentials
 
+import com.davils.kore.core.annotation.DavilsInternal
+import com.davils.kostgres.core.BackgroundLoop
 import com.davils.kostgres.core.fixture.Issuer
 import com.davils.kostgres.core.fixture.LIFETIME
+import com.davils.kostgres.core.fixture.quietLoop
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -43,13 +48,18 @@ private fun TestScope.clock(): Clock = object : Clock {
     override fun now(): Instant = START + currentTime.milliseconds
 }
 
-private fun cacheOf(issuer: Issuer, clock: Clock, rotations: MutableList<Boolean> = mutableListOf()): CredentialsCache =
-    CredentialsCache(
-        provider = issuer,
-        refreshAhead = AHEAD,
-        clock = clock,
-        onRotated = { refused -> rotations += refused },
-    )
+private fun cacheOf(
+    issuer: Issuer,
+    clock: Clock,
+    rotations: MutableList<Boolean> = mutableListOf(),
+    loop: BackgroundLoop = quietLoop(),
+): CredentialsCache = CredentialsCache(
+    provider = issuer,
+    refreshAhead = AHEAD,
+    clock = clock,
+    loop = loop,
+    onRotated = { refused -> rotations += refused },
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CredentialsCacheTest : FunSpec({
@@ -134,6 +144,25 @@ class CredentialsCacheTest : FunSpec({
                 advanceTimeBy(2.seconds)
 
                 issuer.issued shouldBe 2
+            }
+        }
+
+        test("reports an outage of the provider once, and the next outage again") {
+            runTest {
+                val reported = mutableListOf<Throwable>()
+                val issuer = Issuer(clock())
+                val cache = cacheOf(issuer, clock(), loop = BackgroundLoop { cause -> reported += cause })
+                cache.current()
+                issuer.isFailing = true
+                backgroundScope.launch { cache.renewing() }
+                advanceTimeBy(LIFETIME - AHEAD + 5.seconds)
+                reported.size shouldBe 1
+
+                issuer.isFailing = false
+                advanceTimeBy(2.seconds)
+                issuer.isFailing = true
+                advanceTimeBy(LIFETIME)
+                reported.size shouldBe 2
             }
         }
 

@@ -19,7 +19,7 @@
  * through krypt, coroutine-native transactions with typed failures, statements, cursors, COPY, advisory locks, leader
  * elections, replicas and tenancy.
  */
-@SuppressWarnings({"module", "requires-automatic", "requires-transitive-automatic"})
+@SuppressWarnings({"requires-automatic", "requires-transitive-automatic"})
 module com.davils.kostgres.core {
     requires transitive kotlin.stdlib;
     requires transitive kotlinx.coroutines.core;
@@ -27,6 +27,9 @@ module com.davils.kostgres.core {
     requires transitive kotlinx.datetime;
     requires transitive java.sql;
     requires transitive com.davils.kore.core;
+    requires transitive com.davils.kore.kheck;
+    requires transitive com.davils.knot.failure;
+    requires transitive com.davils.knot.shutdown;
     requires transitive com.davils.krypt.core;
     requires transitive com.davils.krypt.keystore;
     requires transitive com.davils.krypt.x509;

@@ -16,9 +16,11 @@
 
 package com.davils.kostgres.core
 
+import com.davils.knot.failure.FailureHandler
 import com.davils.kore.core.validation.Validatable
 import com.davils.kore.core.validation.ValidationScope
 import com.davils.kore.core.validation.violation.ViolationCode
+import com.davils.kore.kheck.Logger
 import com.davils.kostgres.core.connection.ConnectionConfiguration
 import com.davils.kostgres.core.credentials.CredentialsProvider
 import com.davils.kostgres.core.endpoint.Endpoint
@@ -137,6 +139,20 @@ public class DatabaseConfiguration internal constructor(builder: DatabaseBuilder
      * @since 1.0.0
      */
     public val telemetry: TelemetryConfiguration = builder.telemetry
+
+    /**
+     * Where the database logs what an operator acts on.
+     *
+     * @since 2.0.0
+     */
+    public val logger: Logger = builder.logger
+
+    /**
+     * Takes the unexpected failures of the loops that run in the background, or `null` for none.
+     *
+     * @since 2.0.0
+     */
+    public val failures: FailureHandler? = builder.failures
 
     /**
      * The server of the database.

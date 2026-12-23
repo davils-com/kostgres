@@ -14,12 +14,16 @@
  * limitations under the License.
  */
 
+@file:OptIn(DavilsInternal::class)
+
 package com.davils.kostgres.core.internal.pool
 
+import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kostgres.core.credentials.CredentialsProvider
 import com.davils.kostgres.core.fixture.ScriptedPool
 import com.davils.kostgres.core.fixture.USER
 import com.davils.kostgres.core.fixture.configured
+import com.davils.kostgres.core.fixture.quietLoop
 import com.davils.kostgres.core.internal.credentials.CredentialsCache
 import com.davils.kostgres.core.internal.driver.FailureClassifier
 import com.davils.krypt.core.SecretText
@@ -55,6 +59,7 @@ internal class Pooled(
             provider = provider,
             refreshAhead = 1.seconds,
             clock = Clock.System,
+            loop = quietLoop(),
             onRotated = { isRefused -> rotations += isRefused },
         ),
         dispatcher = dispatcher,

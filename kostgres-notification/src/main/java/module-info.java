@@ -18,7 +18,7 @@
  * Notifications of Kostgres: NOTIFY inside a transaction and LISTEN as a flow with lag signalling, on a dedicated
  * connection of the sealed driver path.
  */
-@SuppressWarnings({"module", "requires-automatic", "requires-transitive-automatic"})
+@SuppressWarnings("requires-automatic")
 module com.davils.kostgres.notification {
     requires transitive com.davils.kostgres.core;
     requires org.postgresql.jdbc;

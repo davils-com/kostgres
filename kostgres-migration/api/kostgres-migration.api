@@ -45,7 +45,7 @@ public final class com/davils/kostgres/migration/Migration {
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface com/davils/kostgres/migration/MigrationFailure {
+public abstract interface class com/davils/kostgres/migration/MigrationFailure {
 }
 
 public final class com/davils/kostgres/migration/MigrationFailure$Database : com/davils/kostgres/migration/MigrationFailure {
@@ -80,7 +80,7 @@ public final class com/davils/kostgres/migration/MigrationFailure$Source : com/d
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface com/davils/kostgres/migration/MigrationSource {
+public abstract interface class com/davils/kostgres/migration/MigrationSource {
 	public abstract fun migrations ()Ljava/util/List;
 }
 

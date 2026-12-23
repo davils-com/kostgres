@@ -24,6 +24,7 @@ import com.davils.kontinuity.core.backoff.exponential
 import com.davils.kontinuity.core.backoff.jittered
 import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kore.core.outcome.Outcome
+import com.davils.kostgres.core.BackgroundLoop
 import com.davils.kostgres.core.failure.DatabaseFailure
 import com.davils.kostgres.core.internal.telemetry.Telemetry
 import com.davils.kostgres.core.lock.ElectionOptions
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration
 
+@OptIn(DavilsInternal::class)
 internal class Election(
     private val key: LockKey,
     private val locks: SessionLocks,
@@ -43,6 +45,7 @@ internal class Election(
     private val options: ElectionOptions,
     private val entropy: Entropy,
     private val state: MutableStateFlow<Leadership>,
+    private val loop: BackgroundLoop,
 ) {
     private val backoff: Backoff = growing(options)
 
@@ -50,19 +53,18 @@ internal class Election(
         try {
             var attempt = FIRST_ATTEMPT
             var pause = Duration.ZERO
-            var round = contend()
+            var round = contained()
             while (round != Round.Ended) {
                 attempt = nextAttempt(round, attempt)
                 pause = delayed(attempt, pause)
                 delay(pause)
-                round = contend()
+                round = contained()
             }
         } finally {
             publish(Leadership.Resigned)
         }
     }
 
-    @OptIn(DavilsInternal::class)
     private fun delayed(attempt: Int, pause: Duration): Duration =
         backoff.delayBefore(attempt = attempt, previous = pause, entropy = entropy)
 
@@ -74,6 +76,11 @@ internal class Election(
     private fun nextAttempt(round: Round, attempt: Int): Int {
         if (round == Round.Led) return FIRST_RETRY
         return attempt + 1
+    }
+
+    private suspend fun contained(): Round {
+        val round = loop.attempt { contend() }
+        return round.getOrDefault(Round.Lost)
     }
 
     private suspend fun contend(): Round = when (val held = locks.hold()) {

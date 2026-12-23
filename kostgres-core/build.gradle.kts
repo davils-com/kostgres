@@ -28,6 +28,9 @@ kreate {
 
 dependencies {
     api(libs.kore.core)
+    api(libs.kore.kheck)
+    api(libs.knot.failure)
+    api(libs.knot.shutdown)
     api(libs.krypt.core)
     api(libs.krypt.tls)
     api(libs.krypt.keystore)

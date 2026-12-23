@@ -14,8 +14,11 @@
  * limitations under the License.
  */
 
+@file:OptIn(DavilsInternal::class)
+
 package com.davils.kostgres.core.fixture
 
+import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kostgres.core.credentials.CredentialsProvider
 import com.davils.kostgres.core.internal.credentials.CredentialsCache
 import com.davils.kostgres.core.internal.driver.FailureClassifier
@@ -37,6 +40,7 @@ internal fun nodeOf(name: String, isPrimary: Boolean, status: NodeStatus = NodeS
             provider = CredentialsProvider.of(USER, null),
             refreshAhead = 1.seconds,
             clock = Clock.System,
+            loop = quietLoop(),
             onRotated = {},
         ),
         dispatcher = StandardTestDispatcher(),

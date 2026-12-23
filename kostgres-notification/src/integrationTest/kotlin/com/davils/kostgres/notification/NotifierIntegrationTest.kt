@@ -23,6 +23,7 @@ import com.davils.kostgres.core.failure.DatabaseFailure
 import com.davils.kostgres.core.name.Identifier
 import com.davils.kostgres.fixture.database.TestDatabases
 import com.davils.kostgres.fixture.server.Servers
+import com.davils.kostgres.testing.logging.RecordingLogger
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -86,7 +87,11 @@ class NotifierIntegrationTest : FunSpec({
     test("lets a second subscription listen at once and reconnects after the connection was killed") {
         val name = server.createDatabase()
         val reconnects = meterRegistry()
-        val database = TestDatabases.secured(this, server, name) { telemetry { meters = reconnects } }
+        val recording = RecordingLogger()
+        val database = TestDatabases.secured(this, server, name) {
+            telemetry { meters = reconnects }
+            logger = recording
+        }
         val scope = CoroutineScope(coroutineContext + Job())
         val notifier = database.notifier(scope) {
             pollInterval = 30.seconds
@@ -104,6 +109,11 @@ class NotifierIntegrationTest : FunSpec({
                     "wait_event = 'ClientRead' and datname = '$name' and backend_type = 'client backend'",
             )
             withTimeout(SETTLED) { first.await() }.last() shouldBe Notification.Reconnected
+            val logged = recording.records.filter { record -> record.logger.value == "kostgres.notification" }
+            logged.map { record -> record.message } shouldBe listOf(
+                "the listener has no connection to the database and tries again",
+                "the listener is connected to the database again",
+            )
         } finally {
             notifier.close()
             scope.cancel()

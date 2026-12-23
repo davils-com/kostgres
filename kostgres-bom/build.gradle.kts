@@ -32,8 +32,6 @@ dependencies {
         api(project(":kostgres-notification"))
         api(project(":kostgres-outbox"))
         api(project(":kostgres-exposed"))
-        api(project(":kostgres-shutdown"))
-        api(project(":kostgres-kheck"))
         api(project(":kostgres-environment"))
         api(project(":kostgres-testing"))
     }

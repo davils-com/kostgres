@@ -193,8 +193,7 @@ class OutboxTest : FunSpec({
 
     context("an outbox") {
         test("refuses a consumer and a limit outside their rules and names itself") {
-            val database = database(this)
-            try {
+            database(this).use { database ->
                 val outbox = database.outbox()
                 shouldThrow<IllegalArgumentException> { outbox.inbox("") }
                 shouldThrow<IllegalArgumentException> { outbox.inbox("c" + Char(0)) }
@@ -208,8 +207,6 @@ class OutboxTest : FunSpec({
                 plain.single().version shouldBe "1"
                 val granted = outbox.migrations(APP).migrations()
                 granted.single().script shouldContain "kostgres_app"
-            } finally {
-                database.close()
             }
         }
 

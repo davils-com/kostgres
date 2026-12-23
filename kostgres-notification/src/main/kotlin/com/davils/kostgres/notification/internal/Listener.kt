@@ -26,6 +26,9 @@ import com.davils.kontinuity.core.telemetry.SecureEntropy
 import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kore.core.failure.isolated
 import com.davils.kore.core.outcome.Outcome
+import com.davils.kore.kheck.info
+import com.davils.kore.kheck.warn
+import com.davils.kostgres.core.BackgroundLoop
 import com.davils.kostgres.core.Database
 import com.davils.kostgres.core.name.Identifier
 import com.davils.kostgres.notification.Notification
@@ -33,6 +36,7 @@ import com.davils.kostgres.notification.NotifierConfiguration
 import com.davils.kostgres.notification.NotifierState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.withContext
 import org.postgresql.PGConnection
 import java.sql.Connection
@@ -48,15 +52,16 @@ internal class Listener(
 ) {
     private val backoff = exponential(initial = configuration.retry, maximum = configuration.maxRetry)
         .jittered(Jitter.Equal)
+    private val loop: BackgroundLoop = database.background.loop(LOOP)
 
     suspend fun run() {
         var attempt = 1
         var pause = Duration.ZERO
         while (registry.sinks.isNotEmpty()) {
-            val isServed = served()
+            val isServed = loop.attempt { served() }.getOrDefault(false)
             attempt = nextAttempt(isServed, attempt)
             if (registry.sinks.isEmpty()) break
-            state.value = NotifierState.Reconnecting
+            interrupted()
             meters?.run { reconnects.with(database.configuration.name).increment() }
             pause = backoff.delayBefore(attempt = attempt + 1, previous = pause, entropy = SecureEntropy)
             delay(pause)
@@ -64,6 +69,28 @@ internal class Listener(
         state.compareAndSet(expect = NotifierState.Listening, update = NotifierState.Idle)
         state.compareAndSet(expect = NotifierState.Reconnecting, update = NotifierState.Idle)
         state.compareAndSet(expect = NotifierState.Connecting, update = NotifierState.Idle)
+    }
+
+    private fun interrupted() {
+        val previous = state.getAndUpdate { NotifierState.Reconnecting }
+        if (previous == NotifierState.Reconnecting) return
+        database.background.log(AREA) { name ->
+            warn {
+                field(name = DATABASE, value = name)
+                "the listener has no connection to the database and tries again"
+            }
+        }
+    }
+
+    private fun attached() {
+        val previous = state.getAndUpdate { NotifierState.Listening }
+        if (previous != NotifierState.Reconnecting) return
+        database.background.log(AREA) { name ->
+            info {
+                field(name = DATABASE, value = name)
+                "the listener is connected to the database again"
+            }
+        }
     }
 
     private fun nextAttempt(isServed: Boolean, attempt: Int): Int {
@@ -80,7 +107,7 @@ internal class Listener(
         val listener = connection.unwrap(PGConnection::class.java)
         val listening = mutableSetOf<Identifier>()
         val attached = mutableSetOf<Sink>()
-        state.value = NotifierState.Listening
+        attached()
         var isAlive = changed(connection = connection, added = setOf(wakeup), removed = emptySet())
         var isServed = false
         while (isAlive && registry.sinks.isNotEmpty()) {
@@ -132,6 +159,9 @@ internal class Listener(
     }
 
     private companion object {
+        private const val LOOP: String = "notifier"
+        private const val AREA: String = "notification"
+        private const val DATABASE: String = "database"
         private const val LISTEN: String = "listen "
         private const val UNLISTEN: String = "unlisten "
     }

@@ -1,3 +1,26 @@
+public final class com/davils/kostgres/testing/logging/LoggedRecord {
+	public static final field PRIME I
+	public synthetic fun <init> (Ljava/lang/String;Lcom/davils/kore/kheck/LogLevel;Lcom/davils/kore/kheck/record/LogEvent;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEvent ()Lcom/davils/kore/kheck/record/LogEvent;
+	public final fun getFields ()Ljava/util/Map;
+	public final fun getLevel ()Lcom/davils/kore/kheck/LogLevel;
+	public final fun getLogger-zmca118 ()Ljava/lang/String;
+	public final fun getMessage ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/davils/kostgres/testing/logging/RecordingLogger : com/davils/kore/kheck/Logger {
+	public fun <init> ()V
+	public fun child (Ljava/lang/String;)Lcom/davils/kore/kheck/Logger;
+	public fun emit (Lcom/davils/kore/kheck/LogLevel;Lcom/davils/kore/kheck/record/LogEvent;)V
+	public fun getName-zmca118 ()Ljava/lang/String;
+	public final fun getRecords ()Ljava/util/List;
+	public fun isEnabled (Lcom/davils/kore/kheck/LogLevel;)Z
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/davils/kostgres/testing/pki/ServerMaterial {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 	public fun equals (Ljava/lang/Object;)Z

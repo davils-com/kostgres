@@ -1,3 +1,12 @@
+public final class com/davils/kostgres/core/Background {
+	public final fun log (Ljava/lang/String;Lkotlin/jvm/functions/Function2;)V
+	public final fun loop (Ljava/lang/String;)Lcom/davils/kostgres/core/BackgroundLoop;
+}
+
+public final class com/davils/kostgres/core/BackgroundLoop {
+	public final fun attempt-gIAlu-s (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class com/davils/kostgres/core/Database : com/davils/kostgres/core/Transactions, com/davils/kollect/core/health/HealthIndicator, java/lang/AutoCloseable {
 	public fun check (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun close ()V
@@ -5,6 +14,7 @@ public final class com/davils/kostgres/core/Database : com/davils/kostgres/core/
 	public static synthetic fun committed$default (Lcom/davils/kostgres/core/Database;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun connect (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun drain-VtjQ1oo (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getBackground ()Lcom/davils/kostgres/core/Background;
 	public final fun getConfiguration ()Lcom/davils/kostgres/core/DatabaseConfiguration;
 	public final fun getDispatcher ()Lkotlinx/coroutines/CoroutineDispatcher;
 	public final fun getSessions ()Lcom/davils/kostgres/core/Sessions;
@@ -31,6 +41,8 @@ public final class com/davils/kostgres/core/DatabaseBuilder : com/davils/kore/co
 	public final fun getApplicationName ()Ljava/lang/String;
 	public final fun getCredentials ()Lcom/davils/kostgres/core/credentials/CredentialsProvider;
 	public final fun getCredentialsRefresh-UwyO8pc ()J
+	public final fun getFailures ()Lcom/davils/knot/failure/FailureHandler;
+	public final fun getLogger ()Lcom/davils/kore/kheck/Logger;
 	public final fun getName ()Ljava/lang/String;
 	public final fun getProfile ()Lcom/davils/kostgres/core/Profile;
 	protected fun getSubject ()Ljava/lang/String;
@@ -41,6 +53,8 @@ public final class com/davils/kostgres/core/DatabaseBuilder : com/davils/kore/co
 	public final fun setApplicationName (Ljava/lang/String;)V
 	public final fun setCredentials (Lcom/davils/kostgres/core/credentials/CredentialsProvider;)V
 	public final fun setCredentialsRefresh-LRDsOJo (J)V
+	public final fun setFailures (Lcom/davils/knot/failure/FailureHandler;)V
+	public final fun setLogger (Lcom/davils/kore/kheck/Logger;)V
 	public final fun setName (Ljava/lang/String;)V
 	public final fun setPlaintextPasswordAllowed (Z)V
 	public final fun setProfile (Lcom/davils/kostgres/core/Profile;)V
@@ -60,6 +74,8 @@ public final class com/davils/kostgres/core/DatabaseConfiguration : com/davils/k
 	public final fun getCredentials ()Lcom/davils/kostgres/core/credentials/CredentialsProvider;
 	public final fun getCredentialsRefresh-UwyO8pc ()J
 	public final fun getEndpoint ()Lcom/davils/kostgres/core/endpoint/Endpoint;
+	public final fun getFailures ()Lcom/davils/knot/failure/FailureHandler;
+	public final fun getLogger ()Lcom/davils/kore/kheck/Logger;
 	public final fun getName ()Ljava/lang/String;
 	public final fun getPool ()Lcom/davils/kostgres/core/pool/PoolConfiguration;
 	public final fun getProfile ()Lcom/davils/kostgres/core/Profile;
@@ -72,6 +88,11 @@ public final class com/davils/kostgres/core/DatabaseConfiguration : com/davils/k
 	public final fun isPlaintextPasswordAllowed ()Z
 	public fun toString ()Ljava/lang/String;
 	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
+}
+
+public final class com/davils/kostgres/core/DatabaseShutdownsKt {
+	public static final fun postgres-exY8QGI (Lcom/davils/knot/shutdown/ShutdownPlanBuilder;Lcom/davils/kostgres/core/Database;JLjava/lang/String;)V
+	public static synthetic fun postgres-exY8QGI$default (Lcom/davils/knot/shutdown/ShutdownPlanBuilder;Lcom/davils/kostgres/core/Database;JLjava/lang/String;ILjava/lang/Object;)V
 }
 
 public final class com/davils/kostgres/core/DatabaseState : java/lang/Enum {
@@ -130,7 +151,7 @@ public final class com/davils/kostgres/core/Sessions {
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface com/davils/kostgres/core/Transactions {
+public abstract interface class com/davils/kostgres/core/Transactions {
 	public abstract fun read (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun read$default (Lcom/davils/kostgres/core/Transactions;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun transaction (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -210,7 +231,7 @@ public final class com/davils/kostgres/core/connection/ConnectionConfiguration :
 	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
 }
 
-public abstract interface com/davils/kostgres/core/copy/CopyFormat {
+public abstract interface class com/davils/kostgres/core/copy/CopyFormat {
 	public abstract fun getClause ()Ljava/lang/String;
 }
 
@@ -259,7 +280,7 @@ public final class com/davils/kostgres/core/copy/CsvDelimiter : java/lang/Enum {
 	public static fun values ()[Lcom/davils/kostgres/core/copy/CsvDelimiter;
 }
 
-public abstract interface com/davils/kostgres/core/credentials/Credentials {
+public abstract interface class com/davils/kostgres/core/credentials/Credentials {
 	public abstract fun getExpiresAt ()Lkotlin/time/Instant;
 	public abstract fun getUser ()Ljava/lang/String;
 }
@@ -294,7 +315,7 @@ public final class com/davils/kostgres/core/credentials/Credentials$Token : com/
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface com/davils/kostgres/core/credentials/CredentialsProvider {
+public abstract interface class com/davils/kostgres/core/credentials/CredentialsProvider {
 	public static final field Companion Lcom/davils/kostgres/core/credentials/CredentialsProvider$Companion;
 	public abstract fun credentials (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
@@ -337,7 +358,7 @@ public final class com/davils/kostgres/core/endpoint/EndpointBuilder$Companion {
 	public final fun getDEFAULT_HOST_RECHECK-UwyO8pc ()J
 }
 
-public abstract interface com/davils/kostgres/core/endpoint/Host {
+public abstract interface class com/davils/kostgres/core/endpoint/Host {
 	public static final field Companion Lcom/davils/kostgres/core/endpoint/Host$Companion;
 	public abstract fun getAuthority ()Ljava/lang/String;
 }
@@ -461,7 +482,7 @@ public final class com/davils/kostgres/core/failure/Condition$Companion {
 	public final fun of (Ljava/lang/String;)Lcom/davils/kostgres/core/failure/Condition;
 }
 
-public abstract interface com/davils/kostgres/core/failure/DatabaseFailure {
+public abstract interface class com/davils/kostgres/core/failure/DatabaseFailure {
 	public abstract fun getClassification ()Lcom/davils/kostgres/core/failure/FailureClass;
 	public abstract fun getMessage ()Ljava/lang/String;
 }
@@ -1004,7 +1025,7 @@ public final class com/davils/kostgres/core/statement/BatchBuilder {
 	public final fun add (Lkotlin/jvm/functions/Function1;)V
 }
 
-public abstract interface com/davils/kostgres/core/statement/Row {
+public abstract interface class com/davils/kostgres/core/statement/Row {
 	public abstract fun get (Ljava/lang/String;Lcom/davils/kostgres/core/statement/SqlType;)Ljava/lang/Object;
 	public abstract fun getOrNull (Ljava/lang/String;Lcom/davils/kostgres/core/statement/SqlType;)Ljava/lang/Object;
 }
@@ -1140,7 +1161,7 @@ public final class com/davils/kostgres/core/statement/StatementsKt {
 	public static synthetic fun statement$default (Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/davils/kostgres/core/statement/Statement;
 }
 
-public abstract interface com/davils/kostgres/core/telemetry/DatabaseEvent : com/davils/konfetti/core/Event {
+public abstract interface class com/davils/kostgres/core/telemetry/DatabaseEvent : com/davils/konfetti/core/Event {
 	public static final field Companion Lcom/davils/kostgres/core/telemetry/DatabaseEvent$Companion;
 	public abstract fun getDatabase ()Ljava/lang/String;
 }
@@ -1312,7 +1333,7 @@ public final class com/davils/kostgres/core/tenancy/TenancyMode : java/lang/Enum
 	public static fun values ()[Lcom/davils/kostgres/core/tenancy/TenancyMode;
 }
 
-public abstract interface com/davils/kostgres/core/tenancy/TenantResolver {
+public abstract interface class com/davils/kostgres/core/tenancy/TenantResolver {
 	public static final field Companion Lcom/davils/kostgres/core/tenancy/TenantResolver$Companion;
 	public abstract fun tenant (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
@@ -1381,7 +1402,7 @@ public final class com/davils/kostgres/core/transaction/Isolation : java/lang/En
 	public static fun values ()[Lcom/davils/kostgres/core/transaction/Isolation;
 }
 
-public abstract interface com/davils/kostgres/core/transaction/Transaction {
+public abstract interface class com/davils/kostgres/core/transaction/Transaction {
 	public abstract fun batch (Lcom/davils/kostgres/core/statement/Batch;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun bind (Lcom/davils/kore/core/outcome/Outcome;)Ljava/lang/Object;
 	public abstract fun connection (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

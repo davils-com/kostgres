@@ -21,6 +21,8 @@ import com.davils.kollect.core.meterRegistry
 import com.davils.kollect.core.snapshot.SumPoint
 import com.davils.kore.core.outcome.Outcome
 import com.davils.kore.core.outcome.getOrNull
+import com.davils.kore.kheck.LogLevel
+import com.davils.kore.kheck.record.LogValue
 import com.davils.kostgres.core.Database
 import com.davils.kostgres.core.credentials.Credentials
 import com.davils.kostgres.core.failure.Condition
@@ -31,12 +33,14 @@ import com.davils.kostgres.core.statement.statement
 import com.davils.kostgres.fixture.database.TestDatabases
 import com.davils.kostgres.fixture.server.Roles
 import com.davils.kostgres.fixture.server.Servers
+import com.davils.kostgres.testing.logging.RecordingLogger
 import com.davils.krypt.core.SecretText
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -209,7 +213,11 @@ class OutboxIntegrationTest : FunSpec({
     test("buries a message after its last attempt, lets its key go on and requeues it") {
         val name = server.createDatabase(owner = Roles.OWNER)
         val registry = meterRegistry()
-        val database = TestDatabases.secured(this, server, name) { telemetry { meters = registry } }
+        val recording = RecordingLogger()
+        val database = TestDatabases.secured(this, server, name) {
+            telemetry { meters = registry }
+            logger = recording
+        }
         val scope = CoroutineScope(coroutineContext + Job())
         try {
             val outbox = database.outbox {
@@ -236,6 +244,13 @@ class OutboxIntegrationTest : FunSpec({
             buried.toString() shouldBe "DeadLetter(id=${buried.id}, topic=orders, attempts=2, " +
                 "error=java.lang.IllegalStateException)"
 
+            awaited { recording.records.any { record -> record.logger.value == RELAY_LOGGER } }
+            val logged = recording.records.single { record -> record.logger.value == RELAY_LOGGER }
+            logged.level shouldBe LogLevel.Warn
+            logged.fields["id"] shouldBe LogValue.Text(buried.id.toString())
+            logged.fields["error"] shouldBe LogValue.Text("java.lang.IllegalStateException")
+            logged.toString() shouldNotContain "poisoned"
+
             isPoisoned.set(false)
             outbox.requeue(buried.id) shouldBe Outcome.Success(true)
             outbox.requeue(buried.id) shouldBe Outcome.Success(false)
@@ -254,7 +269,8 @@ class OutboxIntegrationTest : FunSpec({
 
     test("waits for its tables, then relays, and names an error of a class without a name") {
         val name = server.createDatabase(owner = Roles.OWNER)
-        val database = TestDatabases.secured(this, server, name)
+        val recording = RecordingLogger()
+        val database = TestDatabases.secured(this, server, name) { logger = recording }
         val scope = CoroutineScope(coroutineContext + Job())
         try {
             val outbox = database.outbox {
@@ -269,6 +285,12 @@ class OutboxIntegrationTest : FunSpec({
             awaited { buried(outbox).isNotEmpty() }
             relay.stop(SETTLED) shouldBe true
             buried(outbox).single().error shouldBe "unknown"
+            val logged = recording.records.filter { record -> record.logger.value == RELAY_LOGGER }
+            logged.map { record -> record.message } shouldContainExactly listOf(
+                "the relay cannot claim messages and tries again",
+                "the relay claims messages again",
+                "the relay gave up a message, which is a dead letter now",
+            )
         } finally {
             scope.cancel()
             database.close()
@@ -335,6 +357,7 @@ class OutboxIntegrationTest : FunSpec({
     }
 })
 
+private const val RELAY_LOGGER: String = "kostgres.outbox"
 private const val KEYED: Int = 15
 private const val LONGEST_TEXT: Int = 200
 private const val OUTBOX_PUBLISHED: String = "kostgres.outbox.published"

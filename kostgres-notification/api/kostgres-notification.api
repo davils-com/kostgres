@@ -1,4 +1,4 @@
-public abstract interface com/davils/kostgres/notification/Notification {
+public abstract interface class com/davils/kostgres/notification/Notification {
 }
 
 public final class com/davils/kostgres/notification/Notification$Lagged : com/davils/kostgres/notification/Notification {
@@ -71,6 +71,11 @@ public final class com/davils/kostgres/notification/NotifierConfiguration : com/
 	public final fun getRetry-UwyO8pc ()J
 	public fun toString ()Ljava/lang/String;
 	public fun validate (Lcom/davils/kore/core/validation/ValidationScope;)V
+}
+
+public final class com/davils/kostgres/notification/NotifierShutdownsKt {
+	public static final fun notifier (Lcom/davils/knot/shutdown/ShutdownPlanBuilder;Lcom/davils/kostgres/notification/Notifier;Ljava/lang/String;)V
+	public static synthetic fun notifier$default (Lcom/davils/knot/shutdown/ShutdownPlanBuilder;Lcom/davils/kostgres/notification/Notifier;Ljava/lang/String;ILjava/lang/Object;)V
 }
 
 public final class com/davils/kostgres/notification/NotifierState : java/lang/Enum {

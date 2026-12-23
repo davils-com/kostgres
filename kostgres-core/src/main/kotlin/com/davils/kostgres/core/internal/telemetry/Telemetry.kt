@@ -20,6 +20,7 @@ import com.davils.kollect.core.trace.Span
 import com.davils.kollect.core.trace.SpanKind
 import com.davils.kollect.core.trace.SpanOutcome
 import com.davils.konfetti.core.publish.Emitter
+import com.davils.kore.kheck.Logger
 import com.davils.kostgres.core.failure.DatabaseFailure
 import com.davils.kostgres.core.failure.FailureClass
 import com.davils.kostgres.core.internal.pool.PoolGauges
@@ -32,7 +33,9 @@ internal class Telemetry(
     private val database: String,
     private val configuration: TelemetryConfiguration,
     private val server: String,
+    logger: Logger = Logger.None,
 ) {
+    private val log: DatabaseLog = DatabaseLog(logger)
     private val meters: Meters? = configuration.meters?.let(::Meters)
     private val emitter: Emitter<DatabaseEvent>? = configuration.events?.let { bus ->
         Emitter(bus, DatabaseEvent.TOPIC)
@@ -74,7 +77,7 @@ internal class Telemetry(
         val threshold = configuration.slowTransaction ?: return
         if (duration <= threshold) return
         meters?.run { slow.with(database).increment() }
-        emit { DatabaseEvent.SlowTransaction(database, operation, duration) }
+        report(DatabaseEvent.SlowTransaction(database, operation, duration))
     }
 
     fun retried() {
@@ -87,17 +90,17 @@ internal class Telemetry(
 
     fun opened(node: String, duration: Duration, version: String) {
         meters?.run { connects.with(database, node, OPENED).record(duration) }
-        emit { DatabaseEvent.Connected(database = database, node = node, serverVersion = version) }
+        report(DatabaseEvent.Connected(database = database, node = node, serverVersion = version))
     }
 
     fun unopened(node: String, duration: Duration, failure: DatabaseFailure) {
         meters?.run { connects.with(database, node, FAILED).record(duration) }
-        emit { DatabaseEvent.ConnectFailed(database = database, node = node, failure = failure) }
+        report(DatabaseEvent.ConnectFailed(database = database, node = node, failure = failure))
     }
 
     fun discarded(node: String, failure: DatabaseFailure?) {
         meters?.run { discarded.with(database, node).increment() }
-        emit { DatabaseEvent.ConnectionDiscarded(database, node, failure) }
+        report(DatabaseEvent.ConnectionDiscarded(database, node, failure))
     }
 
     fun fellBack() {
@@ -106,23 +109,23 @@ internal class Telemetry(
 
     fun rotated(isRefused: Boolean) {
         meters?.run { rotations.with(database, isRefused.toString()).increment() }
-        emit { DatabaseEvent.CredentialsRotated(database, isRefused) }
+        report(DatabaseEvent.CredentialsRotated(database, isRefused))
     }
 
     fun tlsRotated() {
-        emit { DatabaseEvent.TlsRotated(database) }
+        report(DatabaseEvent.TlsRotated(database))
     }
 
     fun replica(node: String, isServing: Boolean) {
-        emit { DatabaseEvent.ReplicaChanged(database, node, isServing) }
+        report(DatabaseEvent.ReplicaChanged(database, node, isServing))
     }
 
     fun leadership(election: String, isLeading: Boolean) {
-        emit { DatabaseEvent.LeadershipChanged(database, election, isLeading) }
+        report(DatabaseEvent.LeadershipChanged(database, election, isLeading))
     }
 
     fun closed() {
-        emit { DatabaseEvent.Closed(database) }
+        report(DatabaseEvent.Closed(database))
     }
 
     fun pools(gauges: () -> Map<String, PoolGauges>) {
@@ -147,8 +150,9 @@ internal class Telemetry(
         }
     }
 
-    private fun emit(event: () -> DatabaseEvent) {
-        emitter?.emit(event)
+    private fun report(event: DatabaseEvent) {
+        log.write(event)
+        emitter?.emit { event }
     }
 
     private fun kindOf(isReadOnly: Boolean): String {
