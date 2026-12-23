@@ -73,8 +73,7 @@ internal class ScriptedTransaction(private val script: Script, override val isRe
     }
 
     override fun <T> rows(statement: Statement, fetchSize: Int?, row: (Row) -> T): Flow<T> = flow {
-        val answer = answered(statement)
-        val rows = when (answer) {
+        val rows = when (val answer = answered(statement)) {
             is Outcome.Success -> answer.value.rows
             is Outcome.Failure -> throw Aborted(owner = this@ScriptedTransaction, failure = answer.failure)
         }
@@ -90,9 +89,9 @@ internal class ScriptedTransaction(private val script: Script, override val isRe
 
     override suspend fun copyOut(statement: CopyStatement, sink: RawSink): Outcome<Long, DatabaseFailure> {
         val answer = script.copyOf(statement.table.quoted)
-        copies += RecordedCopy(statement = statement, isIn = false, data = answer.data)
+        copies += RecordedCopy(statement = statement, isIn = false, data = answer.data.toByteArray())
         val settled = settled(answer)
-        if (settled is Outcome.Success) written(sink, answer.data)
+        if (settled is Outcome.Success) written(sink, answer.data.toByteArray())
         return settled.map { scripted -> scripted.affected }
     }
 

@@ -28,7 +28,7 @@ private fun recorded(calls: MutableList<String>): Connection {
     val loader = Connection::class.java.classLoader
     val proxy = Proxy.newProxyInstance(loader, arrayOf(Connection::class.java)) { _, method, _ ->
         calls += method.name
-        null
+        false.takeIf { method.returnType == Boolean::class.javaPrimitiveType }
     }
     return proxy as Connection
 }
@@ -47,8 +47,22 @@ class BridgeTest : FunSpec({
             borrowed.isClosed shouldBe false
             borrowed.autoCommit shouldBe false
             borrowed.clearWarnings()
+            borrowed.beginRequest()
+            borrowed.endRequest()
+            borrowed.setShardingKeyIfValid(null, null, 1) shouldBe false
+            borrowed.setShardingKeyIfValid(null, 1) shouldBe false
+            borrowed.setShardingKey(null, null)
+            borrowed.setShardingKey(null)
 
-            calls shouldContainExactly listOf("clearWarnings")
+            calls shouldContainExactly listOf(
+                "clearWarnings",
+                "beginRequest",
+                "endRequest",
+                "setShardingKeyIfValid",
+                "setShardingKeyIfValid",
+                "setShardingKey",
+                "setShardingKey",
+            )
         }
     }
 

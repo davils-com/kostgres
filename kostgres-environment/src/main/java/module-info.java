@@ -18,7 +18,7 @@
  * Kostgres from the environment of Knot: the standard PG variables of libpq read into the description of a database,
  * never a variable that points at a file.
  */
-@SuppressWarnings({"module", "requires-automatic", "requires-transitive-automatic"})
+@SuppressWarnings("requires-automatic")
 module com.davils.kostgres.environment {
     requires transitive com.davils.kostgres.core;
     requires transitive com.davils.knot.environment;

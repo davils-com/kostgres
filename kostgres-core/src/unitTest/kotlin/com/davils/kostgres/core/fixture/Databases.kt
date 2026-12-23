@@ -36,9 +36,5 @@ internal suspend fun unopened(
         credentials(USER, SecretText.of(PASSWORD))
         configure()
     }
-    try {
-        block(database)
-    } finally {
-        database.close()
-    }
+    database.use { opened -> block(opened) }
 }

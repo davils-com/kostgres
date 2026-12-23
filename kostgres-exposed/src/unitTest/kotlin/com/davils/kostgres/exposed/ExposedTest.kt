@@ -79,13 +79,11 @@ class ExposedTest : FunSpec({
                 isPlaintextPasswordAllowed = true
                 credentials("app", SecretText.of(SECRET))
             }
-            try {
-                val exposed = database.exposed()
-                exposed.toString() shouldBe "ExposedDatabase(${database.configuration.name})"
+            database.use { opened ->
+                val exposed = opened.exposed()
+                exposed.toString() shouldBe "ExposedDatabase(${opened.configuration.name})"
                 exposed.configuration.fetchSize shouldBe DEFAULT_FETCH
                 exposed.close()
-            } finally {
-                database.close()
             }
         }
     }

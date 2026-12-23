@@ -17,6 +17,7 @@
 package com.davils.kostgres.exposed.internal
 
 import java.sql.Connection
+import java.sql.ShardingKey
 
 internal class BorrowedConnection(private val borrowed: Connection) : Connection by borrowed {
     override fun commit(): Unit = Unit
@@ -34,4 +35,22 @@ internal class BorrowedConnection(private val borrowed: Connection) : Connection
     override fun setReadOnly(readOnly: Boolean): Unit = Unit
 
     override fun setTransactionIsolation(level: Int): Unit = Unit
+
+    override fun beginRequest(): Unit = borrowed.beginRequest()
+
+    override fun endRequest(): Unit = borrowed.endRequest()
+
+    override fun setShardingKeyIfValid(
+        shardingKey: ShardingKey?,
+        superShardingKey: ShardingKey?,
+        timeout: Int,
+    ): Boolean = borrowed.setShardingKeyIfValid(shardingKey, superShardingKey, timeout)
+
+    override fun setShardingKeyIfValid(shardingKey: ShardingKey?, timeout: Int): Boolean =
+        borrowed.setShardingKeyIfValid(shardingKey, timeout)
+
+    override fun setShardingKey(shardingKey: ShardingKey?, superShardingKey: ShardingKey?): Unit =
+        borrowed.setShardingKey(shardingKey, superShardingKey)
+
+    override fun setShardingKey(shardingKey: ShardingKey?): Unit = borrowed.setShardingKey(shardingKey)
 }

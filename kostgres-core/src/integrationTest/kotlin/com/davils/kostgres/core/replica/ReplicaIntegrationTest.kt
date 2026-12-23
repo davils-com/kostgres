@@ -113,13 +113,11 @@ class ReplicaIntegrationTest : FunSpec({
             database = name,
             failovers = listOf(replication.standby.port),
         )
-        try {
+        database.use {
             database.connect().getOrNull() shouldNotBe null
             replication.promote()
             replication.primary.stop()
             awaitPromotion(database) shouldBe Outcome.Success(true)
-        } finally {
-            database.close()
         }
     }
 })

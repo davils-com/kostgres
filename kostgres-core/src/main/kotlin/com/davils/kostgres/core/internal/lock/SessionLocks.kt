@@ -50,11 +50,11 @@ internal class SessionLocks(
 ) {
     suspend fun hold(node: Node = primary): Outcome<SessionHold, DatabaseFailure> = when (val borrow = node.borrow()) {
         is PoolBorrow.Refused -> Outcome.Failure(borrow.failure)
-
-        is PoolBorrow.Borrowed -> Outcome.Success(
-            SessionHold(node = node, session = borrow.session, dispatcher = dispatcher, classifier = classifier),
-        )
+        is PoolBorrow.Borrowed -> Outcome.Success(holdOf(node, borrow))
     }
+
+    private fun holdOf(node: Node, borrow: PoolBorrow.Borrowed): SessionHold =
+        SessionHold(node = node, session = borrow.session, dispatcher = dispatcher, classifier = classifier)
 
     suspend fun <T> locked(
         key: LockKey,

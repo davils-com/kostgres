@@ -118,11 +118,12 @@ class LastEdgesTest : FunSpec({
     test("an error of the server carries its constraint, table, column and message") {
         val fields = listOf("SERROR", "C23505", "Mduplicate", "nusers_email", "tusers", "cemail")
         val message = ServerErrorMessage(fields.joinToString(separator = NUL, postfix = NUL))
-        val answered = JdbcFailures.of(PSQLException(message)).shouldBeInstanceOf<DriverFailure.Answered>()
-        answered.constraint shouldBe "users_email"
-        answered.table shouldBe "users"
-        answered.column shouldBe "email"
-        answered.reason shouldBe "duplicate"
+        (val constraint, val table, val column, val reason) =
+            JdbcFailures.of(PSQLException(message)).shouldBeInstanceOf<DriverFailure.Answered>()
+        constraint shouldBe "users_email"
+        table shouldBe "users"
+        column shouldBe "email"
+        reason shouldBe "duplicate"
         val silent = ServerErrorMessage(listOf("SERROR", "C23505").joinToString(separator = NUL, postfix = NUL))
         val unexplained = JdbcFailures.of(PSQLException(silent)).shouldBeInstanceOf<DriverFailure.Answered>()
         unexplained.constraint shouldBe null
@@ -142,8 +143,7 @@ class LastEdgesTest : FunSpec({
         val scope = CoroutineScope(Job())
         val scheduler = PoolScheduler(scope, dispatcher, TimeSource.Monotonic)
         val pool = configured { pool { leakDetection = 3.seconds } }.pool
-        val source = com.davils.kostgres.core.fixture
-            .proxyOf(DataSource::class.java, emptyMap())
+        val source = proxyOf(DataSource::class.java, emptyMap())
         HikariSettings
             .of(name = "unit", configuration = pool, source = source, scheduler = scheduler)
             .leakDetectionThreshold shouldBe LEAK_MILLISECONDS

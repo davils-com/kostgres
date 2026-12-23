@@ -42,9 +42,9 @@ private fun endless(): Connection {
 class ExecutionsTest : FunSpec({
     context("a query") {
         test("stops collecting at the most rows and tells the result is not complete") {
-            val collected = Executions.query(endless(), statement(SELECT)) { 1 }
-            collected.values.size shouldBe Limits.MAX_COLLECTED_ROWS
-            collected.isComplete shouldBe false
+            (val values, val isComplete) = Executions.query(endless(), statement(SELECT)) { 1 }
+            values.size shouldBe Limits.MAX_COLLECTED_ROWS
+            isComplete shouldBe false
         }
 
         test("reads no single row from an empty result") {

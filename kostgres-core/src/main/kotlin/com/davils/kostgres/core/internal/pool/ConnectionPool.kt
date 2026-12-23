@@ -102,8 +102,8 @@ internal class ConnectionPool(
     }
 
     fun gauges(): PoolGauges {
-        val sizes = api.sizes()
-        return PoolGauges(inUse = borrowed.value, waiting = admission.waiting, open = sizes.open, idle = sizes.idle)
+        (val open, val idle) = api.sizes()
+        return PoolGauges(inUse = borrowed.value, waiting = admission.waiting, open = open, idle = idle)
     }
 
     fun close() {

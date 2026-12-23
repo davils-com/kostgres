@@ -28,17 +28,17 @@ private val parameterized: List<Triple<String, String, List<String>>> = listOf(
     Triple(first = "select :id::text", second = "select ?::text", third = listOf("id")),
     Triple(first = "select e':x' || :y", second = "select e':x' || ?", third = listOf("y")),
     Triple(first = "select ? = :x", second = "select ?? = ?", third = listOf("x")),
-    Triple(first = "select a\$b\$ || :x", second = "select a\$b\$ || ?", third = listOf("x")),
+    Triple(first = $$"select a$b$ || :x", second = $$"select a$b$ || ?", third = listOf("x")),
     Triple(first = "select 1 -- c\r:x", second = "select 1 -- c\r?", third = listOf("x")),
     Triple(first = "select \u00e9E'\\' , :x, ''", second = "select \u00e9E'\\' , ?, ''", third = listOf("x")),
     Triple(first = "select :doc?'key'", second = "select ? ??'key'", third = listOf("doc")),
     Triple(first = "'a' || :x", second = "'a' || ?", third = listOf("x")),
-    Triple(first = "select a\$\$ || :x", second = "select a\$\$ || ?", third = listOf("x")),
+    Triple(first = "select a$$ || :x", second = "select a$$ || ?", third = listOf("x")),
 )
 
 private val positional: List<String> = listOf(
-    "select \$1",
-    "select \$1\$ || :x",
+    "select $1",
+    "select $1$ || :x",
 )
 
 private val unterminated: List<String> = listOf(
@@ -46,7 +46,7 @@ private val unterminated: List<String> = listOf(
     "select \"open",
     "select E'open\\'",
     "select /* open",
-    "select \$x\$ open",
+    $$"select $x$ open",
 )
 
 private val untouched: List<String> = listOf(
@@ -57,15 +57,15 @@ private val untouched: List<String> = listOf(
     "select 1 -- :b\n",
     "select 1 -- :b",
     "select 1 /* :b /* :c */ :d */",
-    "select \$\$ :b \$\$",
-    "select \$tag\$ :b \$tag\$",
-    "select \$\u00e9\$ :b \$\u00e9\$",
-    "select \$a1\$ :b \$a1\$",
-    "\$\$ :b \$\$",
-    "select \$",
-    "select a\$1",
-    "select \$-\$",
-    "select \$a-\$",
+    "select $$ :b $$",
+    $$"select $tag$ :b $tag$",
+    "select $\u00e9$ :b $\u00e9$",
+    $$"select $a1$ :b $a1$",
+    "$$ :b $$",
+    "select $",
+    "select a$1",
+    "select $-$",
+    $$"select $a-$",
     "select 1::int",
     "select :=1",
     "select 1 : 2",

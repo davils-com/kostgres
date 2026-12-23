@@ -53,9 +53,9 @@ private val USERS: QualifiedName = QualifiedName(schema = null, name = Identifie
 private val KEY: LockKey = LockKey.of("jobs")
 private val CONFLICT: DatabaseFailure = DatabaseFailure.Rejected(RejectionKind.Saturated)
 
-private fun found(email: String) = statement(FIND) { text(name = EMAIL, value = email) }
+private fun found() = statement(FIND) { text(name = EMAIL, value = ADA) }
 
-private fun inserted(email: String) = statement(INSERT) { text(name = EMAIL, value = email) }
+private fun inserted() = statement(INSERT) { text(name = EMAIL, value = ADA) }
 
 class ScriptedTransactionsTest : FunSpec({
     context("a scripted statement") {
@@ -65,12 +65,12 @@ class ScriptedTransactionsTest : FunSpec({
                 on(Regex("^insert into users")) { affected(1) }
             }
             val found = transactions.read {
-                val user = single(found(ADA)) { row -> row["id", SqlType.Int8] }.bind()
-                val all = query(found(ADA)) { row -> row[EMAIL, SqlType.Text] }.bind()
+                val user = single(found()) { row -> row["id", SqlType.Int8] }.bind()
+                val all = query(found()) { row -> row[EMAIL, SqlType.Text] }.bind()
                 user to all
             }
             found shouldBe Outcome.Success(1L to listOf(ADA))
-            transactions.transaction { execute(inserted(ADA)).bind() } shouldBe Outcome.Success(1L)
+            transactions.transaction { execute(inserted()).bind() } shouldBe Outcome.Success(1L)
 
             val history = transactions.history
             history shouldHaveSize 2
@@ -93,7 +93,7 @@ class ScriptedTransactionsTest : FunSpec({
                 on(INSERT) { affected(0) }
             }
             val counts = transactions.transaction {
-                listOf(execute(inserted(ADA)).bind(), execute(inserted(ADA)).bind(), execute(inserted(ADA)).bind())
+                listOf(execute(inserted()).bind(), execute(inserted()).bind(), execute(inserted()).bind())
             }
             counts shouldBe Outcome.Success(listOf(1L, 0L, 0L))
             shouldThrow<IllegalArgumentException> { AnswerBuilder().times = 0 }
@@ -101,24 +101,24 @@ class ScriptedTransactionsTest : FunSpec({
 
         test("fails a statement no rule matches, unless the script is lenient") {
             val strict = ScriptedTransactions()
-            val refused = shouldThrow<IllegalStateException> { strict.transaction { execute(inserted(ADA)) } }
+            val refused = shouldThrow<IllegalStateException> { strict.transaction { execute(inserted()) } }
             refused.message shouldContain INSERT
             strict.history.single().end shouldBe TransactionEnd.RolledBack
 
             val lenient = ScriptedTransactions { isStrict = false }
-            lenient.read { query(found(ADA)) { row -> row }.bind() } shouldBe Outcome.Success(emptyList())
-            lenient.read { single(found(ADA)) { row -> row }.bind() } shouldBe Outcome.Success(null)
+            lenient.read { query(found()) { row -> row }.bind() } shouldBe Outcome.Success(emptyList())
+            lenient.read { single(found()) { row -> row }.bind() } shouldBe Outcome.Success(null)
         }
 
         test("reads a scripted row strictly") {
             val transactions = ScriptedTransactions { on(FIND) { rows(mapOf("id" to null)) } }
             shouldThrow<IllegalStateException> {
-                transactions.read { single(found(ADA)) { row -> row[EMAIL, SqlType.Text] } }
+                transactions.read { single(found()) { row -> row[EMAIL, SqlType.Text] } }
             }
             shouldThrow<IllegalStateException> {
-                transactions.read { single(found(ADA)) { row -> row["id", SqlType.Int8] } }
+                transactions.read { single(found()) { row -> row["id", SqlType.Int8] } }
             }
-            transactions.read { single(found(ADA)) { row -> row.getOrNull("id", SqlType.Int8) ?: 0L }.bind() } shouldBe
+            transactions.read { single(found()) { row -> row.getOrNull("id", SqlType.Int8) ?: 0L }.bind() } shouldBe
                 Outcome.Success(0L)
         }
 
@@ -130,11 +130,11 @@ class ScriptedTransactionsTest : FunSpec({
                 }
                 on(FIND) { fail(CONFLICT) }
             }
-            val ids = transactions.read { rows(found(ADA)) { row -> row["id", SqlType.Int8] }.toList() }
+            val ids = transactions.read { rows(found()) { row -> row["id", SqlType.Int8] }.toList() }
             ids shouldBe Outcome.Success(listOf(1L, 2L))
             transactions.read {
                 rows(
-                    found(ADA),
+                    found(),
                     fetchSize = 1,
                 ) { row -> row }.toList()
             } shouldBe Outcome.Failure(CONFLICT)
@@ -145,7 +145,7 @@ class ScriptedTransactionsTest : FunSpec({
         test("ends the block when it is bound and rolls the transaction back") {
             val transactions = ScriptedTransactions { on(INSERT) { fail(CONFLICT) } }
             transactions.transaction {
-                execute(inserted(ADA)).bind()
+                execute(inserted()).bind()
                 error("never reached")
             } shouldBe Outcome.Failure(CONFLICT)
             transactions.history.single().end shouldBe TransactionEnd.RolledBack
@@ -153,7 +153,7 @@ class ScriptedTransactionsTest : FunSpec({
 
         test("rolls the transaction back even when the block ignores it") {
             val transactions = ScriptedTransactions { on(INSERT) { fail(CONFLICT) } }
-            transactions.transaction { execute(inserted(ADA)) } shouldBe Outcome.Failure(CONFLICT)
+            transactions.transaction { execute(inserted()) } shouldBe Outcome.Failure(CONFLICT)
             transactions.history.single().end shouldBe TransactionEnd.RolledBack
         }
 
@@ -163,9 +163,9 @@ class ScriptedTransactionsTest : FunSpec({
                 on(FIND) { rows(mapOf("id" to 1L)) }
             }
             val outcome = transactions.transaction {
-                val ignored = savepoint { execute(inserted(ADA)) }
-                val bound = savepoint { execute(inserted(ADA)).bind() }
-                val kept = savepoint { single(found(ADA)) { row -> row["id", SqlType.Int8] }.bind() }
+                val ignored = savepoint { execute(inserted()) }
+                val bound = savepoint { execute(inserted()).bind() }
+                val kept = savepoint { single(found()) { row -> row["id", SqlType.Int8] }.bind() }
                 listOf(ignored, bound, kept)
             }
             outcome shouldBe Outcome.Success(
@@ -210,8 +210,8 @@ class ScriptedTransactionsTest : FunSpec({
                 failCommit(CONFLICT)
             }
             transactions.transaction {
-                execute(inserted(ADA))
-                execute(inserted(ADA))
+                execute(inserted())
+                execute(inserted())
                 lock(KEY)
             } shouldBe Outcome.Failure(first)
             transactions.transaction { 1 } shouldBe Outcome.Failure(CONFLICT)

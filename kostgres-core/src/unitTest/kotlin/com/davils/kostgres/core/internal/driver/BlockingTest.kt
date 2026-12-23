@@ -23,6 +23,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runInterruptible
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -45,7 +46,7 @@ private suspend fun cancelledWhileRunning(callers: CoroutineDispatcher = Dispatc
                 release.await()
             }
         }
-        started.await()
+        runInterruptible { started.await() }
         running.cancel()
         while (cancels.get() == 0) Thread.onSpinWait()
         release.countDown()

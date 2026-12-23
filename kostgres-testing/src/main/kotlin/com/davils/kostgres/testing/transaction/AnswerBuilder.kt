@@ -19,6 +19,7 @@ package com.davils.kostgres.testing.transaction
 import com.davils.kore.core.annotation.DavilsDsl
 import com.davils.kostgres.core.failure.DatabaseFailure
 import com.davils.kostgres.testing.transaction.internal.Answer
+import kotlinx.io.bytestring.ByteString
 
 /**
  * Describes what a scripted statement answers.
@@ -30,7 +31,7 @@ public class AnswerBuilder internal constructor() {
     private var rows: List<Map<String, Any?>> = emptyList()
     private var affected: Long = 0
     private var failure: DatabaseFailure? = null
-    private var data: ByteArray = ByteArray(0)
+    private var data: ByteString = ByteString()
 
     /**
      * How many times the answer is given before the next matching answer of the script takes over; every time by
@@ -83,7 +84,7 @@ public class AnswerBuilder internal constructor() {
      * @since 1.0.0
      */
     public fun data(data: ByteArray) {
-        this.data = data.copyOf()
+        this.data = ByteString(data)
     }
 
     internal fun build(): Answer =

@@ -41,7 +41,7 @@ internal class NamedSql private constructor(private val segments: List<String>, 
     companion object {
         private const val PLACEHOLDER: String = "?"
         private const val SEPARATED: String = "? "
-        private const val POSITIONAL: String = "A statement names its parameters as :name, never by position as \$1"
+        private const val POSITIONAL: String = "A statement names its parameters as :name, never by position as $1"
         private const val FIRST_FOREIGN: Int = 0x80
         private const val UNTERMINATED: String = "A statement ends inside a literal, a quoted name or a comment"
         private const val TOO_MANY: String = "A statement has more than ${Limits.MAX_PARAMETERS} parameters"
@@ -77,14 +77,14 @@ internal class NamedSql private constructor(private val segments: List<String>, 
                 val current = source[index]
                 val next = source.getOrNull(index + 1)
                 val start = index
-                when {
-                    current == '\'' -> quoted('\'', isEscaping = isEscapeString())
-                    current == '"' -> quoted('"', isEscaping = false)
-                    current == '-' && next == '-' -> lineComment()
-                    current == '/' && next == '*' -> blockComment()
-                    current == '$' -> dollar()
-                    current == ':' -> colon(next)
-                    current == '?' -> marker()
+                when (current) {
+                    '\'' -> quoted('\'', isEscaping = isEscapeString())
+                    '"' -> quoted('"', isEscaping = false)
+                    '-' if next == '-' -> lineComment()
+                    '/' if next == '*' -> blockComment()
+                    '$' -> dollar()
+                    ':' -> colon(next)
+                    '?' -> marker()
                 }
                 if (index == start) copy(1)
             }

@@ -62,11 +62,7 @@ internal suspend fun scripted(
         dispatcher = dispatcher,
         seamsOf = { _, _, _ -> seams },
     )
-    try {
-        block(database)
-    } finally {
-        database.close()
-    }
+    database.use { opened -> block(opened) }
 }
 
 private fun transported(context: TlsContext?, configure: DatabaseBuilder.() -> Unit): DatabaseConfiguration {

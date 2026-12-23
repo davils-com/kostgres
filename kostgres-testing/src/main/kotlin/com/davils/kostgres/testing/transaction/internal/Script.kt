@@ -18,6 +18,7 @@ package com.davils.kostgres.testing.transaction.internal
 
 import com.davils.kostgres.core.failure.DatabaseFailure
 import com.davils.kostgres.core.lock.LockKey
+import kotlinx.io.bytestring.ByteString
 import java.util.concurrent.ConcurrentLinkedQueue
 
 internal class Script(
@@ -47,7 +48,7 @@ internal class Script(
             rows = emptyList(),
             affected = 0,
             failure = null,
-            data = ByteArray(0),
+            data = ByteString(),
             times = Int.MAX_VALUE,
         )
 

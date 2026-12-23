@@ -70,7 +70,7 @@ internal class SealedDataSource(
 
     override fun getParentLogger(): Logger = throw SQLFeatureNotSupportedException(NO_LOGGER)
 
-    override fun <T : Any?> unwrap(type: Class<T>): T {
+    override fun <T> unwrap(type: Class<T>): T {
         if (type.isInstance(this)) return type.cast(this)
         throw SQLException(NOT_A_WRAPPER)
     }

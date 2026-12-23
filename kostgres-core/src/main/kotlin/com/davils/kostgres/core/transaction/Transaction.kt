@@ -79,7 +79,7 @@ public interface Transaction {
      * Runs [statement] and maps every row it returns with [row].
      *
      * A result of more rows than the most collected rows of `Limits` fails with `Unsupported`; read such a result
-     * with [each] instead.
+     * with [rows] instead.
      *
      * @param T the type of the result.
      * @param statement the statement.

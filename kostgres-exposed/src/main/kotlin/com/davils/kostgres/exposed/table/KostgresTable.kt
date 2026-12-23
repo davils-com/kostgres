@@ -81,7 +81,7 @@ public open class KostgresTable(name: Identifier, private val schema: Identifier
         val trigger = Identifier("${table.value}$TRIGGER_SUFFIX").quoted
         return listOf(
             "create or replace function $function() returns trigger language plpgsql as " +
-                "\$touch\$ begin new.$UPDATED_AT := now(); return new; end \$touch\$;",
+                $$"$touch$ begin new.$$UPDATED_AT := now(); return new; end $touch$;",
             "create or replace trigger $trigger before update on $prefix${table.quoted} " +
                 "for each row execute function $function();",
         )

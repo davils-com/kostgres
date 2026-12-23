@@ -20,6 +20,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -33,6 +34,7 @@ import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.concurrent.atomics.plusAssign
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val PERIOD: Long = 100
 private const val ANSWER: Int = 42
@@ -51,9 +53,9 @@ class PoolSchedulerTest : FunSpec({
                 val task = scheduler().schedule({ runs += 1 }, PERIOD, TimeUnit.MILLISECONDS)
 
                 task.getDelay(TimeUnit.MILLISECONDS) shouldBe PERIOD
-                advanceTimeBy(PERIOD - 1)
+                advanceTimeBy((PERIOD - 1).milliseconds)
                 runs.load() shouldBe 0
-                advanceTimeBy(2)
+                advanceTimeBy(2.milliseconds)
                 runs.load() shouldBe 1
                 task.isDone shouldBe true
             }
@@ -66,8 +68,8 @@ class PoolSchedulerTest : FunSpec({
                 val failing = scheduler.schedule(Callable<Int> { error("boom") }, 0, TimeUnit.MILLISECONDS)
                 runCurrent()
 
-                value.get() shouldBe ANSWER
-                shouldThrow<ExecutionException> { failing.get() }
+                runInterruptible { value.get() } shouldBe ANSWER
+                shouldThrow<ExecutionException> { runInterruptible { failing.get() } }
             }
         }
 
@@ -77,7 +79,7 @@ class PoolSchedulerTest : FunSpec({
                 val task = scheduler().schedule({ runs += 1 }, PERIOD, TimeUnit.MILLISECONDS)
 
                 task.cancel(false) shouldBe true
-                advanceTimeBy(PERIOD * 2)
+                advanceTimeBy((PERIOD * 2).milliseconds)
                 runs.load() shouldBe 0
                 task.isCancelled shouldBe true
             }
@@ -95,11 +97,11 @@ class PoolSchedulerTest : FunSpec({
                     unit = TimeUnit.MILLISECONDS,
                 )
                 runCurrent()
-                advanceTimeBy(PERIOD * 2 + 1)
+                advanceTimeBy((PERIOD * 2 + 1).milliseconds)
 
                 runs.load() shouldBe REPEATED_RUNS
                 task.cancel(false)
-                advanceTimeBy(PERIOD * 2)
+                advanceTimeBy((PERIOD * 2).milliseconds)
                 runs.load() shouldBe REPEATED_RUNS
             }
         }
@@ -113,7 +115,7 @@ class PoolSchedulerTest : FunSpec({
                     period = PERIOD,
                     unit = TimeUnit.MILLISECONDS,
                 )
-                advanceTimeBy(PERIOD * REPEATED_RUNS * 2)
+                advanceTimeBy((PERIOD * REPEATED_RUNS * 2).milliseconds)
 
                 runs.load() shouldBe FAILING_RUN
                 task.isDone shouldBe true
@@ -128,7 +130,7 @@ class PoolSchedulerTest : FunSpec({
                 val scheduler = scheduler()
                 scheduler.schedule({ runs.incrementAndFetch() }, PERIOD, TimeUnit.MILLISECONDS)
                 scheduler.shutdownNow()
-                advanceTimeBy(PERIOD * 2)
+                advanceTimeBy((PERIOD * 2).milliseconds)
 
                 runs.load() shouldBe 0
                 scheduler.isShutdown shouldBe true

@@ -17,11 +17,12 @@
 package com.davils.kostgres.testing.transaction.internal
 
 import com.davils.kostgres.core.failure.DatabaseFailure
+import kotlinx.io.bytestring.ByteString
 
 internal data class Answer(
     val rows: List<Map<String, Any?>>,
     val affected: Long,
     val failure: DatabaseFailure?,
-    val data: ByteArray,
+    val data: ByteString,
     val times: Int,
 )

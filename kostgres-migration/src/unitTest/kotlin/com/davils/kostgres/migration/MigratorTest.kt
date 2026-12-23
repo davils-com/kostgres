@@ -69,8 +69,7 @@ private inline fun <reified F : MigrationFailure> Outcome<*, MigrationFailure>.r
 class MigratorTest : FunSpec({
     context("a migrator without a server") {
         test("is up before it ran, fails on a database it cannot reach and is down then") {
-            val database = unreachable(this)
-            try {
+            unreachable(this).use { database ->
                 val migrator = database.migrator(CREATE)
                 migrator.check() shouldBe Health.Up
                 migrator.toString() shouldContain "Migrator("
@@ -80,14 +79,11 @@ class MigratorTest : FunSpec({
                 migrator.plan().shouldBeInstanceOf<Outcome.Failure<MigrationFailure>>()
                 migrator.check() shouldBe Health.down(ReasonCode.CheckFailed)
                 migrator.migrateTenants(listOf("acme")).shouldBeInstanceOf<Outcome.Failure<MigrationFailure>>()
-            } finally {
-                database.close()
             }
         }
 
         test("refuses a source that fails or names a version twice") {
-            val database = unreachable(this)
-            try {
+            unreachable(this).use { database ->
                 val silent = database.migrator(MigrationSource { throw IllegalStateException(null as String?) })
                 silent.migrate().refusedAs<MigrationFailure.Source>()
                 val failing = database.migrator(MigrationSource { error("the source is gone") })
@@ -95,8 +91,6 @@ class MigratorTest : FunSpec({
                 val twice = MigrationSource { CREATE.migrations() + CREATE.migrations() }
                 val repeated = database.migrator(twice)
                 repeated.migrate().refusedAs<MigrationFailure.Source>()
-            } finally {
-                database.close()
             }
         }
     }
@@ -153,8 +147,7 @@ class MigratorTest : FunSpec({
 
     context("the data source of a migration") {
         test("hands out sessions of the database and wraps only itself") {
-            val database = unreachable(this)
-            try {
+            unreachable(this).use { database ->
                 val source = SessionDataSource(database, Credentials.Certificate("app"))
                 shouldThrow<SQLException> {
                     @Suppress("UnnamedParameterUse")
@@ -170,8 +163,6 @@ class MigratorTest : FunSpec({
                 shouldThrow<SQLException> { source.unwrap(String::class.java) }
                 source.isWrapperFor(DataSource::class.java) shouldBe true
                 source.isWrapperFor(String::class.java) shouldBe false
-            } finally {
-                database.close()
             }
         }
     }
