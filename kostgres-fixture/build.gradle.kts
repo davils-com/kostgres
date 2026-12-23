@@ -30,4 +30,9 @@ dependencies {
     api(project(":kostgres-testing"))
     api(libs.testcontainers)
     api(libs.kotlinx.coroutines.core)
+    constraints {
+        api(libs.commons.codec) {
+            because("Testcontainers brings commons-codec 1.19.0, affected by CVE-2026-119078 before 1.23.0")
+        }
+    }
 }

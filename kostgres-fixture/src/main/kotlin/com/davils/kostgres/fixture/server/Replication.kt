@@ -59,11 +59,11 @@ public class Replication private constructor(
 
         private fun copied(): String = listOf(
             "set -e",
-            "mkdir -p \"\$PGDATA\"",
-            "chown postgres:postgres \"\$PGDATA\"",
-            "chmod 700 \"\$PGDATA\"",
+            $$"mkdir -p \"$PGDATA\"",
+            $$"chown postgres:postgres \"$PGDATA\"",
+            $$"chmod 700 \"$PGDATA\"",
             "until gosu postgres pg_basebackup --host=$PRIMARY_ALIAS --username=${Roles.REPLICATOR} " +
-                "--pgdata=\"\$PGDATA\" --write-recovery-conf --wal-method=stream; do sleep 1; done",
+                $$"--pgdata=\"$PGDATA\" --write-recovery-conf --wal-method=stream; do sleep 1; done",
             "exec docker-entrypoint.sh postgres",
         ).joinToString(separator = "\n")
     }

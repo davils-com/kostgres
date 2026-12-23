@@ -20,6 +20,7 @@ import com.davils.kollect.core.health.Health
 import com.davils.kore.core.outcome.Outcome
 import com.davils.kore.core.outcome.getOrNull
 import com.davils.kostgres.core.Database
+import com.davils.kostgres.core.ServerInfo
 import com.davils.kostgres.core.credentials.CredentialsProvider
 import com.davils.kostgres.core.failure.DatabaseFailure
 import com.davils.kostgres.core.failure.UnsupportedReason
@@ -29,9 +30,11 @@ import com.davils.kostgres.fixture.database.TestDatabases
 import com.davils.kostgres.fixture.server.Roles
 import com.davils.kostgres.fixture.server.Servers
 import com.davils.kostgres.testing.pki.TestPki
+import com.davils.krypt.tls.NamedGroup
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 
 private suspend fun Database.clientSerial(): String? {
     val asked = statement("select client_serial::text as serial from pg_stat_ssl where pid = pg_backend_pid()")
@@ -69,6 +72,32 @@ class TlsIntegrationTest : FunSpec({
         } finally {
             database.close()
             plain.dropDatabase(name)
+        }
+    }
+
+    test("refuses a server without a hybrid group unless the context names a classical one") {
+        val classical = Servers.classical
+        val name = classical.createDatabase()
+        val pki = TestPki.shared
+        val strict = TestDatabases.secured(
+            scope = this,
+            server = classical,
+            database = name,
+            context = pki.context(),
+        )
+        val named = TestDatabases.secured(
+            scope = this,
+            server = classical,
+            database = name,
+            context = pki.context { namedGroups = listOf(NamedGroup.X25519MlKem768, NamedGroup.X25519) },
+        )
+        try {
+            strict.connect().shouldBeInstanceOf<Outcome.Failure<DatabaseFailure>>()
+            named.connect().shouldBeInstanceOf<Outcome.Success<ServerInfo>>()
+        } finally {
+            strict.close()
+            named.close()
+            classical.dropDatabase(name)
         }
     }
 })

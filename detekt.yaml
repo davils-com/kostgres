@@ -105,7 +105,13 @@ ktlint:
   MultilineExpressionWrapping:
     active: false
 
-potential-bugs:
+coroutines:
+  # The rule asks exceptions with fields to implement CopyableThrowable, an experimental API of kotlinx-coroutines.
+  # The exceptions of Kostgres are internal and carry the typed failure in their fields.
+  MissingStackTraceRecoverable:
+    active: false
+
+standard-library:
   # Tests keep schedulers, connections and databases open on purpose, to inspect them after the act.
   MissingUseCall:
     active: true
@@ -114,6 +120,13 @@ potential-bugs:
   DontDowncastCollectionTypes:
     active: true
     excludes: *testSources
+
+potential-bugs:
+  # The hash code of credentials leaves out the password and the token, so nothing derived from a secret gets out.
+  EqualsWithHashCodeUseSameFields:
+    active: true
+    excludes:
+      - '**/credentials/Credentials.kt'
   # Tests included: a test never needs lateinit either.
   LateinitUsage:
     active: true

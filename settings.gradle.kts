@@ -58,7 +58,7 @@ pluginManagement {
 }
 
 plugins {
-    id("com.davils.kreate.settings") version "5.7.2"
+    id("com.davils.kreate.settings") version "5.12.0"
 }
 
 pluginManagement.repositories {
@@ -105,7 +105,5 @@ include(":kostgres-migration")
 include(":kostgres-notification")
 include(":kostgres-outbox")
 include(":kostgres-exposed")
-include(":kostgres-shutdown")
-include(":kostgres-kheck")
 include(":kostgres-environment")
 include(":kostgres-bom")
