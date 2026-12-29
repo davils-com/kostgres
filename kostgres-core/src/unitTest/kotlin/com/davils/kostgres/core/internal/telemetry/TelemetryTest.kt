@@ -16,6 +16,7 @@
 
 package com.davils.kostgres.core.internal.telemetry
 
+import com.davils.kollect.core.MeterRegistry
 import com.davils.kollect.core.meterRegistry
 import com.davils.kollect.core.trace.SpanOutcome
 import com.davils.konfetti.testing.testEventBus
@@ -42,7 +43,14 @@ private const val OPERATION: String = "billing"
 private const val REPLICA: String = "replica-1"
 private const val LAG_BYTES: Long = 42
 
+private const val POINTS: Int = 4
+
 private const val SELECT: String = "select"
+
+private fun MeterRegistry.pointsOf(name: String): Int {
+    val families = snapshot().families
+    return families.single { family -> family.descriptor.name.value == name }.points.size
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TelemetryTest : FunSpec({
@@ -65,8 +73,8 @@ class TelemetryTest : FunSpec({
                 }
                 val telemetry = Telemetry(DATABASE, configuration.telemetry, "db.internal:5432")
                 val broken = DatabaseFailure.Connection(Phase.Commit)
-                telemetry.pools { mapOf(NODE to PoolGauges(inUse = 1, waiting = 0, open = 2, idle = 1)) }
-                telemetry.lags(lags = { mapOf(REPLICA to LAG_BYTES) }, delays = { mapOf(REPLICA to 2.seconds) })
+                telemetry.pools(mapOf(NODE to PoolGauges(inUse = 1, waiting = 0, open = 2, idle = 1)))
+                telemetry.lag(REPLICA, lag = LAG_BYTES, delay = 2.seconds)
                 telemetry.finished(operation = OPERATION, isReadOnly = false, failure = null, duration = 1.seconds)
                 telemetry.finished(operation = OPERATION, isReadOnly = true, failure = broken, duration = 0.seconds)
                 telemetry.retried()
@@ -111,6 +119,22 @@ class TelemetryTest : FunSpec({
             }
         }
 
+        test("shows the pools of every database of a registry until each of them is closed") {
+            val registry = meterRegistry()
+            val described = configured { telemetry { meters = registry } }.telemetry
+            val databases = listOf("orders", "reports").map { name -> Telemetry(name, described, "db") }
+            val pool = PoolGauges(inUse = 1, waiting = 0, open = 2, idle = 1)
+            databases.forEach { telemetry ->
+                telemetry.pools(mapOf(NODE to pool))
+                telemetry.lag(REPLICA, lag = LAG_BYTES, delay = 2.seconds)
+            }
+            registry.pointsOf(Meters.POOL) shouldBe POINTS * 2
+            registry.pointsOf(Meters.LAG) shouldBe 2
+            databases.first().forgotten(listOf(NODE, REPLICA))
+            registry.pointsOf(Meters.POOL) shouldBe POINTS
+            registry.pointsOf(Meters.DELAY) shouldBe 1
+        }
+
         test("traces a statement only when asked and ends a failed span as an error") {
             val quiet = Telemetry(DATABASE, configured().telemetry, "db.internal:5432")
             val traced = Telemetry(DATABASE, configured { telemetry { isStatementTraced = true } }.telemetry, "db")
@@ -135,13 +159,15 @@ class TelemetryTest : FunSpec({
             quiet.statement(SELECT) shouldBe null
             quiet.finished(operation = OPERATION, isReadOnly = false, failure = null, duration = 1.seconds)
             quiet.rotated(isRefused = false)
-            quiet.lags(lags = { mapOf(REPLICA to null) }, delays = { mapOf(REPLICA to null) })
+            quiet.pools(emptyMap())
+            quiet.lag(REPLICA, lag = null, delay = null)
+            quiet.forgotten(listOf(REPLICA))
             val traced = Telemetry(DATABASE, configured { telemetry { isStatementTraced = true } }.telemetry, "db")
             traced.statement(SELECT) shouldNotBe null
             val counted = Telemetry(DATABASE, configured { telemetry { meters = meterRegistry() } }.telemetry, "db")
             val rejected = DatabaseFailure.Rejected(RejectionKind.Saturated)
             counted.finished(operation = OPERATION, isReadOnly = false, failure = rejected, duration = 1.seconds)
-            counted.lags(lags = { mapOf(REPLICA to null) }, delays = { mapOf(REPLICA to null) })
+            counted.lag(REPLICA, lag = null, delay = null)
         }
     }
 })

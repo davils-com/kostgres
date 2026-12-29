@@ -16,6 +16,8 @@
 
 package com.davils.kostgres.core.internal.telemetry
 
+import com.davils.kollect.core.Family
+import com.davils.kollect.core.meter.Gauge
 import com.davils.kollect.core.trace.Span
 import com.davils.kollect.core.trace.SpanKind
 import com.davils.kollect.core.trace.SpanOutcome
@@ -40,6 +42,8 @@ internal class Telemetry(
     private val emitter: Emitter<DatabaseEvent>? = configuration.events?.let { bus ->
         Emitter(bus, DatabaseEvent.TOPIC)
     }
+
+    val isMetered: Boolean get() = meters != null
 
     val isStatementTraced: Boolean get() = configuration.isStatementTraced
 
@@ -128,26 +132,33 @@ internal class Telemetry(
         report(DatabaseEvent.Closed(database))
     }
 
-    fun pools(gauges: () -> Map<String, PoolGauges>) {
-        meters?.pools {
-            gauges().forEach { (node, pool) ->
-                observe(pool.inUse.toDouble(), database, node, IN_USE)
-                observe(pool.idle.toDouble(), database, node, IDLE)
-                observe(pool.open.toDouble(), database, node, OPEN)
-                observe(pool.waiting.toDouble(), database, node, WAITING)
-            }
+    fun pools(gauges: Map<String, PoolGauges>) {
+        val family = meters?.pools ?: return
+        gauges.forEach { (node, pool) ->
+            family.with(database, node, IN_USE).set(pool.inUse.toDouble())
+            family.with(database, node, IDLE).set(pool.idle.toDouble())
+            family.with(database, node, OPEN).set(pool.open.toDouble())
+            family.with(database, node, WAITING).set(pool.waiting.toDouble())
         }
     }
 
-    fun lags(lags: () -> Map<String, Long?>, delays: () -> Map<String, Duration?>) {
-        meters?.lag {
-            lags().forEach { (node, lag) -> lag?.let { bytes -> observe(bytes.toDouble(), database, node) } }
+    fun lag(node: String, lag: Long?, delay: Duration?) {
+        val known = meters ?: return
+        known.lag.follow(node, lag?.toDouble())
+        known.delay.follow(node, delay?.toDouble(DurationUnit.SECONDS))
+    }
+
+    fun forgotten(nodes: List<String>) {
+        val known = meters ?: return
+        nodes.forEach { node ->
+            states.forEach { state -> known.pools.remove(database, node, state) }
+            lag(node, lag = null, delay = null)
         }
-        meters?.delay {
-            delays().forEach { (node, delay) ->
-                delay?.let { behind -> observe(behind.toDouble(DurationUnit.SECONDS), database, node) }
-            }
-        }
+    }
+
+    private fun Family<Gauge>.follow(node: String, value: Double?) {
+        if (value == null) remove(database, node)
+        if (value != null) with(database, node).set(value)
     }
 
     private fun report(event: DatabaseEvent) {
@@ -194,5 +205,6 @@ internal class Telemetry(
         private const val IDLE: String = "idle"
         private const val OPEN: String = "open"
         private const val WAITING: String = "waiting"
+        private val states: List<String> = listOf(IN_USE, IDLE, OPEN, WAITING)
     }
 }

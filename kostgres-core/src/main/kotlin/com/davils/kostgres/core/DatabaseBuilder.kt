@@ -69,7 +69,9 @@ public class DatabaseBuilder internal constructor() : ValidatingBuilder<Database
 
     /**
      * The name of the database within the application: lower-case letters, digits and hyphens, at most 64
-     * characters; `postgres` by default. It names its pools, its meters, its spans and its events.
+     * characters; `postgres` by default. It names its pools, its meters, its spans and its events. Databases of one
+     * registry need names of their own: under the same name they share their series, and each overwrites the gauges of
+     * the others.
      *
      * @since 1.0.0
      */

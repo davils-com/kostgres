@@ -46,6 +46,7 @@ import com.davils.kostgres.core.internal.pool.PoolApi
 import com.davils.kostgres.core.internal.pool.PoolScheduler
 import com.davils.kostgres.core.internal.resilience.Guard
 import com.davils.kostgres.core.internal.telemetry.ConnectionReporter
+import com.davils.kostgres.core.internal.telemetry.GaugeSampler
 import com.davils.kostgres.core.internal.telemetry.Telemetry
 import com.davils.kostgres.core.internal.tenancy.Tenancy
 import com.davils.kostgres.core.internal.transaction.CancelEscalation
@@ -216,11 +217,13 @@ public class Database internal constructor(
 
     init {
         scope.launch { credentials.renewing() }
-        telemetry.pools { (listOf(primary) + replicas).associate { node -> node.name to node.pool.gauges() } }
-        telemetry.lags(
-            lags = { replicas.associate { node -> node.name to node.status.value.lag } },
-            delays = { replicas.associate { node -> node.name to node.status.value.delay } },
+        val sampler = GaugeSampler(
+            primary = primary,
+            replicas = replicas,
+            telemetry = telemetry,
+            loop = background.loop(GAUGE_LOOP),
         )
+        if (telemetry.isMetered) scope.launch { sampler.run() }
         val monitor = ReplicaMonitor(
             router = router,
             queries = queries,
@@ -494,6 +497,7 @@ public class Database internal constructor(
         private const val UNKNOWN_VERSION: String = "unknown"
         private const val CREDENTIALS_LOOP: String = "credentials-renewal"
         private const val REPLICA_LOOP: String = "replica-monitor"
+        private const val GAUGE_LOOP: String = "gauges"
         private const val ELECTION_LOOP: String = "election"
         private const val VALIDATION_SECONDS: Int = 5
     }

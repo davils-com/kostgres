@@ -21,8 +21,8 @@ import com.davils.kollect.core.MeterRegistry
 import com.davils.kollect.core.declare.FamilyBuilder
 import com.davils.kollect.core.declare.HistogramBuilder
 import com.davils.kollect.core.meter.Counter
+import com.davils.kollect.core.meter.Gauge
 import com.davils.kollect.core.meter.MeasureUnit
-import com.davils.kollect.core.meter.ObservationSink
 import com.davils.kollect.core.meter.Timer
 import com.davils.kollect.core.orThrow
 
@@ -72,27 +72,21 @@ internal class Meters(private val registry: MeterRegistry) {
         labelKeys(DATABASE, REFUSED)
     }
 
-    fun pools(observe: ObservationSink.() -> Unit) {
-        observed(POOL, observe) {
-            description = "The connections of the pools of a database, by node and state."
-            labelKeys(DATABASE, NODE, STATE)
-        }
+    val pools: Family<Gauge> = gauged(POOL) {
+        description = "The connections of the pools of a database, by node and state."
+        labelKeys(DATABASE, NODE, STATE)
     }
 
-    fun lag(observe: ObservationSink.() -> Unit) {
-        observed(LAG, observe) {
-            description = "How far every replica lags behind the primary in bytes of the log."
-            unit = MeasureUnit.BYTES
-            labelKeys(DATABASE, NODE)
-        }
+    val lag: Family<Gauge> = gauged(LAG) {
+        description = "How far every replica lags behind the primary in bytes of the log."
+        unit = MeasureUnit.BYTES
+        labelKeys(DATABASE, NODE)
     }
 
-    fun delay(observe: ObservationSink.() -> Unit) {
-        observed(DELAY, observe) {
-            description = "How long ago every replica replayed the last transaction it received."
-            unit = MeasureUnit.SECONDS
-            labelKeys(DATABASE, NODE)
-        }
+    val delay: Family<Gauge> = gauged(DELAY) {
+        description = "How long ago every replica replayed the last transaction it received."
+        unit = MeasureUnit.SECONDS
+        labelKeys(DATABASE, NODE)
     }
 
     private fun counted(name: String, configure: FamilyBuilder.() -> Unit): Family<Counter> {
@@ -105,9 +99,9 @@ internal class Meters(private val registry: MeterRegistry) {
         return registration.orThrow()
     }
 
-    private fun observed(name: String, observe: ObservationSink.() -> Unit, configure: FamilyBuilder.() -> Unit) {
-        val registration = registry.observedGauge(name, configure = configure, observe = observe)
-        registration.orThrow()
+    private fun gauged(name: String, configure: FamilyBuilder.() -> Unit): Family<Gauge> {
+        val registration = registry.gauge(name, configure)
+        return registration.orThrow()
     }
 
     companion object {
