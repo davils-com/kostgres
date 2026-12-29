@@ -45,7 +45,7 @@ dependencyResolutionManagement {
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation(platform("com.davils:kostgres-bom:2.0.0"))
+    implementation(platform("com.davils:kostgres-bom:2.0.1"))
     implementation("com.davils:kostgres-core")
     testImplementation("com.davils:kostgres-testing")
 }
