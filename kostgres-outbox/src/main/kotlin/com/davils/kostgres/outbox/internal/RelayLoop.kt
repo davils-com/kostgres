@@ -18,15 +18,16 @@
 
 package com.davils.kostgres.outbox.internal
 
+import com.davils.konfetti.core.bus.Entropy
 import com.davils.kontinuity.core.backoff.Jitter
 import com.davils.kontinuity.core.backoff.delayBefore
 import com.davils.kontinuity.core.backoff.exponential
 import com.davils.kontinuity.core.backoff.jittered
-import com.davils.kontinuity.core.telemetry.SecureEntropy
 import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kore.core.failure.attempted
 import com.davils.kore.core.outcome.Outcome
 import com.davils.kore.core.outcome.getOrNull
+import com.davils.kore.core.random.SecureEntropy
 import com.davils.kore.kheck.info
 import com.davils.kore.kheck.warn
 import com.davils.kostgres.core.BackgroundLoop
@@ -55,6 +56,7 @@ internal class RelayLoop(
 ) {
     private val backoff = exponential(initial = configuration.retry, maximum = configuration.maxRetry)
         .jittered(Jitter.Equal)
+    private val entropy = Entropy(SecureEntropy::nextLong)
     private val loop: BackgroundLoop = database.background.loop(LOOP)
     private var failures: Int = 0
     private var pause: Duration = Duration.ZERO
@@ -86,7 +88,7 @@ internal class RelayLoop(
         val isInterrupted = state.compareAndSet(expect = RelayState.Relaying, update = RelayState.Failing)
         if (isInterrupted) interrupted()
         failures += 1
-        pause = backoff.delayBefore(attempt = failures + 1, previous = pause, entropy = SecureEntropy)
+        pause = backoff.delayBefore(attempt = failures + 1, previous = pause, entropy = entropy)
         return pause
     }
 
@@ -127,7 +129,7 @@ internal class RelayLoop(
     private fun settlementOf(claimed: Claimed, error: String?): Statement {
         if (error == null) return statements.published(claimed)
         val retried = claimed.attempt + 1
-        val next = backoff.delayBefore(attempt = retried, previous = Duration.ZERO, entropy = SecureEntropy)
+        val next = backoff.delayBefore(attempt = retried, previous = Duration.ZERO, entropy = entropy)
         return statements.buried(claimed, error).takeIf { isExhausted(claimed) } ?: statements.postponed(claimed, next)
     }
 

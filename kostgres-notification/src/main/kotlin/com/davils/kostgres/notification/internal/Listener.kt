@@ -18,14 +18,15 @@
 
 package com.davils.kostgres.notification.internal
 
+import com.davils.konfetti.core.bus.Entropy
 import com.davils.kontinuity.core.backoff.Jitter
 import com.davils.kontinuity.core.backoff.delayBefore
 import com.davils.kontinuity.core.backoff.exponential
 import com.davils.kontinuity.core.backoff.jittered
-import com.davils.kontinuity.core.telemetry.SecureEntropy
 import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kore.core.failure.isolated
 import com.davils.kore.core.outcome.Outcome
+import com.davils.kore.core.random.SecureEntropy
 import com.davils.kore.kheck.info
 import com.davils.kore.kheck.warn
 import com.davils.kostgres.core.BackgroundLoop
@@ -52,6 +53,7 @@ internal class Listener(
 ) {
     private val backoff = exponential(initial = configuration.retry, maximum = configuration.maxRetry)
         .jittered(Jitter.Equal)
+    private val entropy = Entropy(SecureEntropy::nextLong)
     private val loop: BackgroundLoop = database.background.loop(LOOP)
 
     suspend fun run() {
@@ -63,7 +65,7 @@ internal class Listener(
             if (registry.sinks.isEmpty()) break
             interrupted()
             meters?.run { reconnects.with(database.configuration.name).increment() }
-            pause = backoff.delayBefore(attempt = attempt + 1, previous = pause, entropy = SecureEntropy)
+            pause = backoff.delayBefore(attempt = attempt + 1, previous = pause, entropy = entropy)
             delay(pause)
         }
         state.compareAndSet(expect = NotifierState.Listening, update = NotifierState.Idle)
