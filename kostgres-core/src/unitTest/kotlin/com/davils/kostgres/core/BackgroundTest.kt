@@ -42,7 +42,6 @@ import com.davils.kostgres.testing.logging.LoggedRecord
 import com.davils.kostgres.testing.logging.RecordingLogger
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -196,7 +195,7 @@ class BackgroundTest : FunSpec({
                     val leadership = leader.shouldBeInstanceOf<Outcome.Success<StateFlow<Leadership>>>().value
                     withTimeout(SETTLED) { leadership.first { current -> current == Leadership.Leader } }
                     logger.unexpected("election").size shouldBe 1
-                    logger.records.find { record -> record.message == "gained the leadership" } shouldNotBe null
+                    awaited { logger.records.any { record -> record.message == "gained the leadership" } }
                 }
             }
         }
